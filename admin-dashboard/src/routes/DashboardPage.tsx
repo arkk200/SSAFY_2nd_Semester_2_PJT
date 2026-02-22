@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Activity, Clock, MonitorDot, Zap } from 'lucide-react'
 import { useSessions } from '@/hooks/use-sessions'
 import { formatDateTime, formatDuration } from '@/lib/formatters'
+import { PageSkeleton } from '@/components/PageSkeleton'
 import type { SessionSummary } from '@/types'
 
 /** 통계 카드 컴포넌트 */
@@ -59,6 +60,11 @@ export function DashboardPage(): React.ReactElement {
 
   const stats = data ? computeStats(data.items) : null
 
+  // 로딩 중일 때 스켈레톤 UI를 표시
+  if (isLoading) {
+    return <PageSkeleton />
+  }
+
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-gray-900">대시보드</h2>
@@ -68,25 +74,25 @@ export function DashboardPage(): React.ReactElement {
         <StatCard
           icon={Activity}
           label="총 세션"
-          value={isLoading ? '-' : String(data?.total ?? 0)}
+          value={String(data?.total ?? 0)}
           color="bg-blue-500"
         />
         <StatCard
           icon={MonitorDot}
           label="활성 세션"
-          value={isLoading ? '-' : String(stats?.activeSessions ?? 0)}
+          value={String(stats?.activeSessions ?? 0)}
           color="bg-green-500"
         />
         <StatCard
           icon={Clock}
           label="총 이벤트"
-          value={isLoading ? '-' : String(stats?.totalEvents ?? 0)}
+          value={String(stats?.totalEvents ?? 0)}
           color="bg-purple-500"
         />
         <StatCard
           icon={Zap}
           label="평균 FPS"
-          value={isLoading ? '-' : (stats?.avgFps ?? '-')}
+          value={stats?.avgFps ?? '-'}
           color="bg-orange-500"
         />
       </div>
@@ -103,9 +109,7 @@ export function DashboardPage(): React.ReactElement {
           </button>
         </div>
 
-        {isLoading ? (
-          <div className="p-6 text-center text-gray-500">로딩 중...</div>
-        ) : isError ? (
+        {isError ? (
           <div className="p-6 text-center text-red-500">데이터를 불러오지 못했습니다.</div>
         ) : !data || data.items.length === 0 ? (
           <div className="p-6 text-center text-gray-500">등록된 세션이 없습니다.</div>

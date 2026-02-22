@@ -3,6 +3,19 @@ import type { ErrorResponse } from '@/types'
 
 const DEFAULT_ERROR_MESSAGE = '요청 처리 중 알 수 없는 오류가 발생했습니다'
 
+/**
+ * 401 인증 만료 시 호출할 핸들러.
+ * auth-store → client 순환 참조를 방지하기 위해 콜백 패턴을 사용한다.
+ */
+type AuthErrorHandler = () => void
+
+let authErrorHandler: AuthErrorHandler | null = null
+
+/** 401 인증 만료 시 호출할 핸들러를 등록한다 */
+export function registerAuthErrorHandler(handler: AuthErrorHandler): void {
+  authErrorHandler = handler
+}
+
 function isErrorResponse(value: unknown): value is ErrorResponse {
   if (!value || typeof value !== 'object') {
     return false
@@ -57,10 +70,8 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
     if (axios.isAxiosError(error) && error.response?.status === 401) {
-      // 401 인증 만료 시 토큰 제거 및 로그인 리다이렉트
-      localStorage.removeItem('access_token')
-      localStorage.removeItem('refresh_token')
-      window.location.href = '/login'
+      // 401 인증 만료 시 등록된 핸들러를 통해 Zustand 인증 상태를 정리한다
+      authErrorHandler?.()
     }
 
     return Promise.reject(toRequestError(error))
