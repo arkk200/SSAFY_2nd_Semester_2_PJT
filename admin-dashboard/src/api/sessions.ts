@@ -4,12 +4,16 @@ import { apiClient } from '@/api/client'
 import { parseNullableNumber } from '@/lib/parsers'
 import type { PaginatedResponse, SessionDetail, SessionSummary } from '@/types'
 
+/** 세션 상태 필터 값 */
+export type SessionStatusFilter = 'active' | 'ended'
+
 /** 세션 목록 조회 파라미터 */
 interface FetchSessionsParams {
   offset?: number
   limit?: number
   store_id?: string
   device_id?: string
+  status?: SessionStatusFilter
 }
 
 type SessionSummaryWire = Omit<SessionSummary, 'avg_fps' | 'p95_latency_ms'> & {

@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { fetchSessionDetail, fetchSessions } from '@/api/sessions'
+import type { SessionStatusFilter } from '@/api/sessions'
 
 /** 세션 목록 조회 훅. */
 export function useSessions(params: {
@@ -9,6 +10,7 @@ export function useSessions(params: {
   limit?: number
   store_id?: string
   device_id?: string
+  status?: SessionStatusFilter
 } = {}) {
   return useQuery({
     queryKey: ['sessions', params],

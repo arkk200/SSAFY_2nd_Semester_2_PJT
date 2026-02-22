@@ -1,36 +1,31 @@
 /** 피팅 세션 목록 페이지 컴포넌트. */
 
 import { useState } from 'react'
+import type { SessionStatusFilter } from '@/api/sessions'
 import { useSessions } from '@/hooks/use-sessions'
 import { formatDateTime, formatDecimal, formatDuration } from '@/lib/formatters'
+import { SessionDetailPanel, SessionStatusBadge } from '@/components/sessions/SessionDetailPanel'
+import { TableSkeleton } from '@/components/PageSkeleton'
 import type { SessionSummary } from '@/types'
 
-/** 세션 상태 뱃지 스타일 */
-function SessionStatusBadge({ session }: { session: SessionSummary }): React.ReactElement {
-  const isActive = session.ended_at === null
-  return (
-    <span
-      className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-        isActive
-          ? 'bg-green-100 text-green-700'
-          : 'bg-gray-100 text-gray-600'
-      }`}
-    >
-      {isActive ? '진행 중' : '종료'}
-    </span>
-  )
-}
+/** 세션 상태 필터 값 */
+type SessionFilter = '' | SessionStatusFilter
 
 /**
  * 피팅 세션 목록 페이지
- * 세션 목록 조회, 상태 필터링, 페이지네이션을 제공한다.
+ * 세션 목록 조회, 상태 필터, 페이지네이션, 상세 패널을 제공한다.
  */
 export function SessionsPage(): React.ReactElement {
   const [offset, setOffset] = useState(0)
+  const [statusFilter, setStatusFilter] = useState<SessionFilter>('')
   const [selectedSession, setSelectedSession] = useState<SessionSummary | null>(null)
   const limit = 20
 
-  const { data, isLoading, isError } = useSessions({ offset, limit })
+  const { data, isLoading, isError } = useSessions({
+    offset,
+    limit,
+    status: statusFilter || undefined,
+  })
 
   return (
     <div className="space-y-6">
@@ -42,13 +37,32 @@ export function SessionsPage(): React.ReactElement {
         )}
       </div>
 
+      {/* 필터 */}
+      <div className="flex gap-4">
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value as SessionFilter)
+            setOffset(0)
+            setSelectedSession(null)
+          }}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+        >
+          <option value="">전체 상태</option>
+          <option value="active">진행 중</option>
+          <option value="ended">종료</option>
+        </select>
+      </div>
+
       {/* 테이블 */}
       {isLoading ? (
-        <div className="py-12 text-center text-gray-500">로딩 중...</div>
+        <TableSkeleton rows={8} />
       ) : isError ? (
         <div className="py-12 text-center text-red-500">데이터를 불러오지 못했습니다.</div>
       ) : !data || data.items.length === 0 ? (
-        <div className="py-12 text-center text-gray-500">등록된 세션이 없습니다.</div>
+        <div className="py-12 text-center text-gray-500">
+          {statusFilter ? '해당 상태의 세션이 없습니다.' : '등록된 세션이 없습니다.'}
+        </div>
       ) : (
         <>
           <div className="overflow-hidden rounded-lg border bg-white">
@@ -82,17 +96,13 @@ export function SessionsPage(): React.ReactElement {
                       selectedSession?.id === session.id ? 'bg-blue-50' : ''
                     }`}
                   >
-                    <td className="px-4 py-3">
-                      <SessionStatusBadge session={session} />
-                    </td>
+                    <td className="px-4 py-3"><SessionStatusBadge session={session} /></td>
                     <td className="px-4 py-3">{session.store_name}</td>
                     <td className="px-4 py-3 font-mono text-xs">{session.device_code}</td>
                     <td className="px-4 py-3">{formatDateTime(session.started_at)}</td>
                     <td className="px-4 py-3">{formatDuration(session.duration_seconds)}</td>
                     <td className="px-4 py-3">{session.event_count}건</td>
-                    <td className="px-4 py-3">
-                      {formatDecimal(session.avg_fps)}
-                    </td>
+                    <td className="px-4 py-3">{formatDecimal(session.avg_fps)}</td>
                     <td className="px-4 py-3">
                       {session.p95_latency_ms !== null
                         ? formatDecimal(session.p95_latency_ms, 0) + 'ms'
@@ -136,95 +146,6 @@ export function SessionsPage(): React.ReactElement {
           onClose={() => { setSelectedSession(null) }}
         />
       )}
-    </div>
-  )
-}
-
-/** 세션 상세 정보 사이드 패널 */
-function SessionDetailPanel({
-  session,
-  onClose,
-}: {
-  session: SessionSummary
-  onClose: () => void
-}): React.ReactElement {
-  return (
-    <div className="rounded-lg border bg-white p-6 shadow-sm">
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-gray-900">세션 상세</h3>
-        <button
-          onClick={onClose}
-          className="text-sm text-gray-400 hover:text-gray-600"
-        >
-          닫기
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 text-sm">
-        <div>
-          <p className="text-gray-500">세션 ID</p>
-          <p className="font-mono text-xs text-gray-900">{session.id}</p>
-        </div>
-        <div>
-          <p className="text-gray-500">상태</p>
-          <SessionStatusBadge session={session} />
-        </div>
-        <div>
-          <p className="text-gray-500">매장</p>
-          <p className="text-gray-900">{session.store_name}</p>
-        </div>
-        <div>
-          <p className="text-gray-500">디바이스</p>
-          <p className="font-mono text-gray-900">{session.device_code}</p>
-        </div>
-        <div>
-          <p className="text-gray-500">시작 시각</p>
-          <p className="text-gray-900">{formatDateTime(session.started_at)}</p>
-        </div>
-        <div>
-          <p className="text-gray-500">종료 시각</p>
-          <p className="text-gray-900">
-            {session.ended_at ? formatDateTime(session.ended_at) : '-'}
-          </p>
-        </div>
-        <div>
-          <p className="text-gray-500">지속 시간</p>
-          <p className="text-gray-900">{formatDuration(session.duration_seconds)}</p>
-        </div>
-        <div>
-          <p className="text-gray-500">이벤트 수</p>
-          <p className="text-gray-900">{session.event_count}건</p>
-        </div>
-      </div>
-
-      {/* 성능 메트릭 */}
-      <div className="mt-4 border-t pt-4">
-        <h4 className="mb-2 text-sm font-medium text-gray-700">성능 메트릭</h4>
-        <div className="grid grid-cols-3 gap-4 text-sm">
-          <div>
-            <p className="text-gray-500">평균 FPS</p>
-            <p className="text-lg font-semibold text-gray-900">
-              {formatDecimal(session.avg_fps)}
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-500">P95 지연</p>
-            <p className="text-lg font-semibold text-gray-900">
-              {session.p95_latency_ms !== null
-                ? formatDecimal(session.p95_latency_ms, 0) + 'ms'
-                : '-'}
-            </p>
-          </div>
-          <div>
-            <p className="text-gray-500">오류 수</p>
-            <p className={`text-lg font-semibold ${
-              session.error_count > 0 ? 'text-red-600' : 'text-gray-900'
-            }`}>
-              {session.error_count}
-            </p>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }
