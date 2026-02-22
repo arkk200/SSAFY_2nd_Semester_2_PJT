@@ -1,14 +1,36 @@
-.PHONY: dev-up dev-down dev-logs lint format seed calibrate self-test openapi-export api-types
+.PHONY: dev-up dev-down dev-logs dev-ps prod-up prod-down prod-logs prod-ps infra-self-test lint format seed calibrate self-test openapi-export api-types
+
+COMPOSE_BASE = docker compose -f infra/docker-compose.yml
+COMPOSE_DEV = $(COMPOSE_BASE) -f infra/docker-compose.dev.yml
+COMPOSE_PROD = $(COMPOSE_BASE) -f infra/docker-compose.prod.yml
 
 # 인프라 시작/종료
 dev-up:
-	docker compose -f infra/docker-compose.yml up -d
+	$(COMPOSE_DEV) up -d
 
 dev-down:
-	docker compose -f infra/docker-compose.yml down
+	$(COMPOSE_DEV) down --remove-orphans
 
 dev-logs:
-	docker compose -f infra/docker-compose.yml logs -f
+	$(COMPOSE_DEV) logs -f
+
+dev-ps:
+	$(COMPOSE_DEV) ps
+
+prod-up:
+	$(COMPOSE_PROD) up -d
+
+prod-down:
+	$(COMPOSE_PROD) down --remove-orphans
+
+prod-logs:
+	$(COMPOSE_PROD) logs -f
+
+prod-ps:
+	$(COMPOSE_PROD) ps
+
+infra-self-test:
+	./infra/scripts/self-test.sh
 
 # 린팅 (backend + pipeline + dashboard)
 lint:
@@ -84,19 +106,11 @@ self-test:
 	fi
 	@if command -v uv >/dev/null 2>&1; then \
 		cd pipeline && uv run pytest; \
-		status=$$?; \
 	elif [ -x pipeline/.venv/bin/pytest ]; then \
 		cd pipeline && ./.venv/bin/pytest; \
-		status=$$?; \
 	else \
 		echo "파이프라인 pytest를 찾을 수 없습니다. uv 또는 pipeline/.venv를 준비해주세요."; \
 		exit 1; \
-	fi; \
-	if [ "$$status" -ne 0 ] && [ "$$status" -ne 5 ]; then \
-		exit "$$status"; \
-	fi; \
-	if [ "$$status" -eq 5 ]; then \
-		echo "파이프라인 테스트가 없어 pytest 종료 코드 5를 무시합니다."; \
 	fi
 	cd admin-dashboard && pnpm test
 
