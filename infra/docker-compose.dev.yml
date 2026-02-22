@@ -21,7 +21,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_DB:-autofit}
       TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_TEST_DB:-autofit_test}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-autofit_dev}@redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-in-production}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-30}
@@ -46,7 +46,7 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_DB:-autofit}
       TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_TEST_DB:-autofit_test}
-      REDIS_URL: redis://redis:6379/0
+      REDIS_URL: redis://:${REDIS_PASSWORD:-autofit_dev}@redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-change-in-production}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-30}

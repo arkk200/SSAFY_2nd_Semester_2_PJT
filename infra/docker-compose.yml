@@ -33,11 +33,17 @@ services:
   redis:
     image: redis:7-alpine
     container_name: autofit-redis
-    command: redis-server --appendonly yes
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-autofit_dev}
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-autofit_dev}
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        [
+          "CMD-SHELL",
+          "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping || exit 1",
+        ]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -62,6 +68,7 @@ services:
     container_name: autofit-redis-exporter
     environment:
       REDIS_ADDR: redis://redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-autofit_dev}
     depends_on:
       redis:
         condition: service_healthy

@@ -11,9 +11,8 @@ services:
     container_name: autofit-backend-migrate-prod
     command: ["alembic", "upgrade", "head"]
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_DB:-autofit}
-      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_TEST_DB:-autofit_test}
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 필수}@postgres:5432/${POSTGRES_DB:-autofit}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD 필수}@redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-30}
@@ -36,9 +35,8 @@ services:
       target: prod
     container_name: autofit-backend-prod
     environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_DB:-autofit}
-      TEST_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_TEST_DB:-autofit_test}
-      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 필수}@postgres:5432/${POSTGRES_DB:-autofit}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD 필수}@redis:6379/0
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-30}
@@ -102,10 +100,29 @@ services:
     networks:
       - autofit-net
 
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 필수}
+
+  redis:
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD 필수}
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD 필수}
+
+  redis-exporter:
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD 필수}
+
+  postgres-exporter:
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 필수}@postgres:5432/${POSTGRES_DB:-autofit}?sslmode=disable
+
   prometheus:
     ports:
       - 127.0.0.1:${PROMETHEUS_PORT:-9090}:9090
 
   grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD 필수}
     ports:
       - 127.0.0.1:${GRAFANA_PORT:-3001}:3000
