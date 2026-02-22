@@ -220,7 +220,11 @@ class FittingEventDTO(AutoFitBaseModel):
     fit_class: FitClass = Field(description="핏 분류 결과", examples=["regular"])
     fit_scores: FitScoresDTO = Field(description="부위별 핏 점수")
     body_measurements: BodyMeasurementsDTO | None = Field(default=None, description="신체 측정값")
-    confidence: float = Field(description="핏 판정 신뢰도 (0~1)", examples=[0.92])
+    confidence: float | None = Field(
+        default=None,
+        description="핏 판정 신뢰도 (0~1)",
+        examples=[0.92],
+    )
     recommendation: SizeLabel | None = Field(
         default=None, description="추천 사이즈", examples=["L"]
     )
@@ -230,10 +234,17 @@ class FittingEventDTO(AutoFitBaseModel):
 class FittingEventBatchResultItem(AutoFitBaseModel):
     """배치 이벤트 개별 결과."""
 
-    id: UUID = Field(
-        description="이벤트 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440400"]
+    id: UUID | None = Field(
+        default=None,
+        description="이벤트 고유 식별자 (실패 시 None)",
+        examples=["550e8400-e29b-41d4-a716-446655440400"],
     )
     status: Literal["created", "failed"] = Field(description="개별 이벤트 처리 결과")
+    reason: str | None = Field(
+        default=None,
+        description="실패 사유 (성공 시 None)",
+        examples=["session_not_found"],
+    )
 
 
 class FittingEventBatchResponse(AutoFitBaseModel):
