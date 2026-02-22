@@ -9,8 +9,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.logging import get_logger
 from app.models.garment import Garment, GarmentMaterial, GarmentSize
 from app.schemas.garment import GarmentCreateRequest, GarmentUpdateRequest
+
+logger = get_logger(__name__)
 
 
 class GarmentService:
@@ -73,6 +76,7 @@ class GarmentService:
 
         await self.db.commit()
         await self.db.refresh(garment, attribute_names=["sizes", "material"])
+        logger.info("의류가 등록되었습니다.", garment_id=str(garment.id), sku_code=garment.sku_code)
         return garment
 
     async def get_by_sku(self, sku: str) -> Garment | None:
@@ -162,12 +166,17 @@ class GarmentService:
         if garment is None:
             return None
 
-        update_data = request.model_dump(exclude_unset=True)
+        update_data = request.model_dump(exclude_unset=True, exclude_none=True)
         for field, value in update_data.items():
             setattr(garment, field, value)
 
         await self.db.commit()
         await self.db.refresh(garment, attribute_names=["sizes", "material"])
+        logger.info(
+            "의류 정보가 수정되었습니다.",
+            garment_id=str(garment.id),
+            updated_fields=list(update_data),
+        )
         return garment
 
     async def delete_garment(self, garment_id: UUID) -> Garment | None:
@@ -186,4 +195,9 @@ class GarmentService:
         garment.status = "inactive"
         await self.db.commit()
         await self.db.refresh(garment)
+        logger.info(
+            "의류가 비활성화되었습니다.",
+            garment_id=str(garment.id),
+            sku_code=garment.sku_code,
+        )
         return garment

@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.schemas.common import AutoFitBaseModel
 
@@ -147,6 +147,20 @@ class GarmentUpdateRequest(AutoFitBaseModel):
     texture_uri: str | None = Field(default=None, description="텍스처 이미지 URI")
     mesh_uri: str | None = Field(default=None, description="3D 메쉬 파일 URI")
     thumbnail_uri: str | None = Field(default=None, description="썸네일 이미지 URI")
+
+    @model_validator(mode="after")
+    def validate_patch_payload(self) -> "GarmentUpdateRequest":
+        """부분 업데이트 페이로드를 검증한다."""
+        payload = self.model_dump(exclude_unset=True)
+        if not payload:
+            raise ValueError("최소 1개 이상의 수정 필드를 전달해야 합니다.")
+
+        null_fields = [field_name for field_name, value in payload.items() if value is None]
+        if null_fields:
+            field_names = ", ".join(null_fields)
+            raise ValueError(f"null 값은 허용되지 않습니다: {field_names}")
+
+        return self
 
 
 class GarmentStatusUpdateRequest(AutoFitBaseModel):

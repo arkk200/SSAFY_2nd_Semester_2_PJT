@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, require_role
+from app.core.logging import get_logger
 from app.database import get_db
 from app.models.garment import Garment
 from app.models.user import User
@@ -20,6 +21,7 @@ from app.schemas.garment import (
     GarmentCreateRequest,
     GarmentDeleteResponse,
     GarmentDetailResponse,
+    GarmentMaterialDTO,
     GarmentSizeDTO,
     GarmentSummary,
     GarmentUpdateRequest,
@@ -27,6 +29,24 @@ from app.schemas.garment import (
 from app.services.garment_service import GarmentService
 
 router = APIRouter(prefix="/garments", tags=["의류"])
+logger = get_logger(__name__)
+
+
+def _resolve_integrity_error_detail(error: IntegrityError, request: GarmentCreateRequest) -> str:
+    """무결성 제약 위반 원인을 사용자 메시지로 변환한다."""
+    constraint_name = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+    error_message = str(error.orig)
+
+    if constraint_name == "garments_sku_code_key" or "garments_sku_code_key" in error_message:
+        return f"SKU '{request.sku_code}'는 이미 등록된 코드입니다."
+
+    if (
+        constraint_name == "uq_garment_sizes_garment_size"
+        or "uq_garment_sizes_garment_size" in error_message
+    ):
+        return "동일 의류에 같은 사이즈 라벨을 중복 등록할 수 없습니다."
+
+    return "의류 등록 데이터가 무결성 제약조건을 위반했습니다."
 
 
 def _to_summary(garment: Garment) -> GarmentSummary:
@@ -51,9 +71,28 @@ def _to_detail(garment: Garment) -> GarmentDetailResponse:
 
     material = None
     if garment.material:
-        from app.schemas.garment import GarmentMaterialDTO
+        required_fields = (
+            "stretch_warp",
+            "stretch_weft",
+            "bending_stiffness",
+            "shear_coeff",
+            "areal_density",
+        )
+        missing_fields = [
+            field_name
+            for field_name in required_fields
+            if getattr(garment.material, field_name) is None
+        ]
 
-        material = GarmentMaterialDTO.model_validate(garment.material)
+        if missing_fields:
+            logger.warning(
+                "재질 데이터가 불완전하여 상세 응답에서 재질 정보를 생략했습니다.",
+                garment_id=str(garment.id),
+                material_id=str(garment.material.id),
+                missing_fields=missing_fields,
+            )
+        else:
+            material = GarmentMaterialDTO.model_validate(garment.material)
 
     return GarmentDetailResponse(
         id=garment.id,
@@ -138,7 +177,7 @@ async def get_garment(
     summary="의류 등록",
     description="새 의류를 등록한다. admin 또는 store_manager 역할이 필요하다.",
     responses={
-        409: {"model": ErrorResponse, "description": "SKU 코드 중복"},
+        409: {"model": ErrorResponse, "description": "무결성 제약 위반"},
         401: {"model": ErrorResponse, "description": "인증 필요"},
         403: {"model": ErrorResponse, "description": "권한 부족"},
         422: {"model": ErrorResponse, "description": "유효성 검증 실패"},
@@ -153,10 +192,11 @@ async def create_garment(
     service = GarmentService(db)
     try:
         garment = await service.create_garment(request)
-    except IntegrityError:
+    except IntegrityError as exc:
+        await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=f"SKU '{request.sku_code}'는 이미 등록된 코드입니다.",
+            detail=_resolve_integrity_error_detail(exc, request),
         ) from None
     return _to_detail(garment)
 
@@ -180,7 +220,14 @@ async def update_garment(
 ) -> GarmentDetailResponse:
     """의류 정보를 수정한다."""
     service = GarmentService(db)
-    garment = await service.update_garment(garment_id, request)
+    try:
+        garment = await service.update_garment(garment_id, request)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="의류 수정 데이터가 무결성 제약조건을 위반했습니다.",
+        ) from None
     if garment is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
