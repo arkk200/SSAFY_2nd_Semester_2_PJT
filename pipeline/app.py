@@ -7,8 +7,6 @@ GPU 초기화 및 QoS 설정은 이 모듈에서 수행한다.
     cd pipeline && uv run python app.py
 """
 
-import sys
-
 try:
     from pipeline.core.logging import get_logger, setup_logging
 except ModuleNotFoundError:
@@ -24,8 +22,8 @@ def main() -> None:
     setup_logging()
     logger = get_logger(__name__)
     logger.info("AutoFit 미러 앱을 시작합니다")
-    logger.error("아직 구현되지 않았습니다. Phase 1에서 구현 예정입니다.")
-    sys.exit(1)
+    logger.warning("미러 UI 실행 로직은 아직 구현되지 않았습니다.")
+    logger.info("Phase 1 구현 전까지는 드라이런 모드로 종료합니다.")
 
 
 if __name__ == "__main__":

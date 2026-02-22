@@ -16,7 +16,7 @@ dependencies = [
 [project.optional-dependencies]
 gpu = [
     "onnxruntime-gpu>=1.17",
-    "rtmlib>=0.1",
+    "rtmlib>=0.0.15",
     "warp-lang>=1.1",
     "PySide6>=6.6",
     "moderngl>=5.10",
