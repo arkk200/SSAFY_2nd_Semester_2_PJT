@@ -1,0 +1,66 @@
+# AutoFit 파이프라인 systemd 서비스 유닛 파일
+#
+# 설치 방법:
+#   1. 서비스 계정 생성: sudo useradd -r -s /usr/sbin/nologin -G video autofit
+#   2. 심볼릭 링크 생성: sudo ln -s /opt/autofit/infra/scripts/autofit-pipeline.service /etc/systemd/system/
+#   3. 서비스 활성화: sudo systemctl daemon-reload && sudo systemctl enable autofit-pipeline
+#   4. 서비스 시작: sudo systemctl start autofit-pipeline
+#   5. 로그 확인: journalctl -u autofit-pipeline -f
+#
+# 의존 인프라 (Docker Compose):
+#   PostgreSQL, Redis가 기동된 상태여야 한다.
+#   → make dev-up 또는 docker compose -f infra/docker-compose.yml up -d
+
+[Unit]
+Description=AutoFit 실시간 가상 피팅 파이프라인
+Documentation=https://github.com/SSAFY/autofit
+After=network-online.target graphical.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=autofit
+Group=video
+
+# 작업 디렉토리: 파이프라인 루트
+WorkingDirectory=/opt/autofit/pipeline
+
+# uv로 가상환경 내 파이프라인 실행
+ExecStart=/usr/local/bin/uv run python app.py
+
+# 크래시 시 10초 후 자동 재시작 (무한)
+Restart=always
+RestartSec=10
+
+# 환경 변수
+Environment=DISPLAY=:0
+Environment=CUDA_VISIBLE_DEVICES=0
+Environment=PYTHONUNBUFFERED=1
+
+# 환경 파일 (DB/Redis URL 등)
+EnvironmentFile=-/opt/autofit/.env
+
+# 로깅: systemd 저널로 출력
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=autofit-pipeline
+
+# 리소스 보호
+ProtectSystem=strict
+ReadWritePaths=/opt/autofit /tmp
+PrivateTmp=true
+NoNewPrivileges=true
+
+# GPU 장치 접근 허용
+DeviceAllow=/dev/nvidia0 rw
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=/dev/nvidia-uvm rw
+DeviceAllow=/dev/nvidia-uvm-tools rw
+DeviceAllow=/dev/dri rw
+DeviceAllow=char-drm rw
+
+# 종료 타임아웃 (자원 정리 여유)
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
