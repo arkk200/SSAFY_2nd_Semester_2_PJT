@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { apiClient } from '@/api/client'
+import type { LoginResponse } from '@/api/types'
 import type { UserRole } from '@/types'
 
 /** 인증 사용자 정보 */
@@ -9,14 +10,6 @@ interface AuthUser {
   full_name: string
   role: UserRole
   store_id: string | null
-}
-
-/** 로그인 API 응답 타입 */
-interface LoginResponse {
-  access_token: string
-  refresh_token: string
-  token_type: string
-  expires_in: number
 }
 
 /** 인증 상태 인터페이스 */
