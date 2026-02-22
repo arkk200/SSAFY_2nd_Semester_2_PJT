@@ -4,6 +4,7 @@ import { Layout } from '@/components/Layout'
 import { DashboardPage } from '@/routes/DashboardPage'
 import { GarmentsPage } from '@/routes/GarmentsPage'
 import { GarmentDetailPage } from '@/routes/GarmentDetailPage'
+import { GarmentCreatePage } from '@/routes/GarmentCreatePage'
 import { SessionsPage } from '@/routes/SessionsPage'
 import { MonitoringPage } from '@/routes/MonitoringPage'
 import { LoginPage } from '@/routes/LoginPage'
@@ -33,6 +34,7 @@ const router = createBrowserRouter([
       { index: true, element: <DashboardPage /> },
       { path: 'dashboard', element: <DashboardPage /> },
       { path: 'garments', element: <GarmentsPage /> },
+      { path: 'garments/new', element: <GarmentCreatePage /> },
       { path: 'garments/:id', element: <GarmentDetailPage /> },
       { path: 'sessions', element: <SessionsPage /> },
       { path: 'monitoring', element: <MonitoringPage /> },
