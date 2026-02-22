@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from app.schemas.common import AutoFitBaseModel
 
@@ -63,6 +63,20 @@ class StoreUpdateRequest(AutoFitBaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100, description="매장명")
     location: str | None = Field(default=None, max_length=200, description="매장 소재지")
     status: StoreStatus | None = Field(default=None, description="매장 상태")
+
+    @model_validator(mode="after")
+    def validate_patch_payload(self) -> StoreUpdateRequest:
+        """부분 업데이트 페이로드를 검증한다."""
+        payload = self.model_dump(exclude_unset=True)
+        if not payload:
+            raise ValueError("최소 1개 이상의 수정 필드를 전달해야 합니다.")
+
+        null_fields = [field_name for field_name, value in payload.items() if value is None]
+        if null_fields:
+            field_names = ", ".join(null_fields)
+            raise ValueError(f"null 값은 허용되지 않습니다: {field_names}")
+
+        return self
 
 
 class StoreStatsDTO(AutoFitBaseModel):

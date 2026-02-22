@@ -11,7 +11,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, require_role
+from app.core.deps import (
+    enforce_store_access,
+    get_current_user,
+    require_role,
+    resolve_store_scope_filter,
+)
+from app.core.logging import get_logger
 from app.database import get_db
 from app.models.user import User
 from app.schemas.common import ErrorResponse, PaginatedResponse
@@ -27,19 +33,19 @@ from app.schemas.store import (
 from app.services.store_service import StoreService
 
 router = APIRouter(prefix="/stores", tags=["매장"])
+logger = get_logger(__name__)
 
 
-def _to_store_dto(store) -> StoreDTO:
+def _to_store_dto(store, active_session_count: int = 0) -> StoreDTO:
     """Store ORM 모델을 목록 DTO로 변환한다."""
     device_count = len(store.devices) if store.devices else 0
-    # 활성 세션 수는 목록에서는 0으로 기본 설정 (상세에서 통계 제공)
     return StoreDTO(
         id=store.id,
         name=store.name,
         location=store.location,
         status=store.status,
         device_count=device_count,
-        active_session_count=0,
+        active_session_count=active_session_count,
         created_at=store.created_at,
         updated_at=store.updated_at,
     )
@@ -56,14 +62,23 @@ def _to_store_dto(store) -> StoreDTO:
 )
 async def list_stores(
     db: Annotated[AsyncSession, Depends(get_db)],
-    _current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
 ) -> PaginatedResponse[StoreDTO]:
     """매장 목록을 조회한다."""
     service = StoreService(db)
-    stores, total = await service.list_stores(offset=offset, limit=limit)
-    items = [_to_store_dto(s) for s in stores]
+    scoped_store_id = resolve_store_scope_filter(current_user, requested_store_id=None)
+    stores, total = await service.list_stores(offset=offset, limit=limit, store_id=scoped_store_id)
+    active_session_counts = await service.get_active_session_counts([store.id for store in stores])
+    items = [_to_store_dto(store, active_session_counts.get(store.id, 0)) for store in stores]
+    logger.info(
+        "매장 목록을 조회했습니다.",
+        requester_id=str(current_user.id),
+        requested_offset=offset,
+        requested_limit=limit,
+        returned_count=len(items),
+    )
     return PaginatedResponse(
         items=items,
         total=total,
@@ -86,9 +101,10 @@ async def list_stores(
 async def get_store(
     store_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    _current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ) -> StoreDetailResponse:
     """매장 상세를 조회한다."""
+    enforce_store_access(current_user, store_id)
     service = StoreService(db)
     store = await service.get_store(store_id)
     if store is None:
@@ -155,7 +171,14 @@ async def update_store(
 ) -> StoreDTO:
     """매장 정보를 수정한다."""
     service = StoreService(db)
-    store = await service.update_store(store_id, request)
+    try:
+        store = await service.update_store(store_id, request)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="매장 수정 데이터가 무결성 제약조건을 위반했습니다.",
+        ) from None
     if store is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -177,9 +200,10 @@ async def update_store(
 async def list_store_devices(
     store_id: UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    _current_user: Annotated[User, Depends(get_current_user)],
+    current_user: Annotated[User, Depends(get_current_user)],
 ) -> list[DeviceDTO]:
     """매장의 디바이스 목록을 조회한다."""
+    enforce_store_access(current_user, store_id)
     service = StoreService(db)
     store = await service.get_store(store_id)
     if store is None:
@@ -207,9 +231,10 @@ async def create_device(
     store_id: UUID,
     request: DeviceCreateRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    _current_user: Annotated[User, Depends(require_role("admin", "store_manager"))],
+    current_user: Annotated[User, Depends(require_role("admin", "store_manager"))],
 ) -> DeviceDTO:
     """매장에 디바이스를 등록한다."""
+    enforce_store_access(current_user, store_id)
     service = StoreService(db)
     # 매장 존재 확인
     store = await service.get_store(store_id)
@@ -225,6 +250,7 @@ async def create_device(
             gpu_model=request.gpu_model,
         )
     except IntegrityError:
+        await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"디바이스 코드 '{request.device_code}'는 이미 등록되어 있습니다.",

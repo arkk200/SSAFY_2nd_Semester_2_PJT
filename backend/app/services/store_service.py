@@ -10,9 +10,12 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.logging import get_logger
 from app.models.fitting import FittingSession
 from app.models.store import Device, Store
 from app.schemas.store import StoreCreateRequest, StoreUpdateRequest
+
+logger = get_logger(__name__)
 
 
 class StoreService:
@@ -54,7 +57,12 @@ class StoreService:
         )
         return result.scalar_one_or_none()
 
-    async def list_stores(self, offset: int = 0, limit: int = 20) -> tuple[list[Store], int]:
+    async def list_stores(
+        self,
+        offset: int = 0,
+        limit: int = 20,
+        store_id: UUID | None = None,
+    ) -> tuple[list[Store], int]:
         """매장 목록을 조회한다.
 
         Args:
@@ -73,6 +81,10 @@ class StoreService:
         )
         count_query = select(func.count(Store.id))
 
+        if store_id is not None:
+            query = query.where(Store.id == store_id)
+            count_query = count_query.where(Store.id == store_id)
+
         result = await self.db.execute(query)
         stores = list(result.scalars().unique().all())
 
@@ -80,6 +92,29 @@ class StoreService:
         total = total_result.scalar_one()
 
         return stores, total
+
+    async def get_active_session_counts(self, store_ids: list[UUID]) -> dict[UUID, int]:
+        """매장별 활성 세션 수를 일괄 조회한다.
+
+        Args:
+            store_ids: 조회할 매장 ID 목록
+
+        Returns:
+            {store_id: 활성 세션 수} 딕셔너리
+        """
+        if not store_ids:
+            return {}
+
+        result = await self.db.execute(
+            select(FittingSession.store_id, func.count(FittingSession.id))
+            .where(
+                FittingSession.store_id.in_(store_ids),
+                FittingSession.ended_at.is_(None),
+            )
+            .group_by(FittingSession.store_id)
+        )
+
+        return dict(result.all())
 
     async def update_store(self, store_id: UUID, request: StoreUpdateRequest) -> Store | None:
         """매장 정보를 수정한다.
@@ -95,12 +130,17 @@ class StoreService:
         if store is None:
             return None
 
-        update_data = request.model_dump(exclude_unset=True)
+        update_data = request.model_dump(exclude_unset=True, exclude_none=True)
         for field, value in update_data.items():
             setattr(store, field, value)
 
         await self.db.commit()
         await self.db.refresh(store)
+        logger.info(
+            "매장 정보가 수정되었습니다.",
+            store_id=str(store.id),
+            updated_fields=list(update_data),
+        )
         return store
 
     async def get_store_stats(self, store_id: UUID) -> dict:
@@ -181,4 +221,10 @@ class StoreService:
         self.db.add(device)
         await self.db.commit()
         await self.db.refresh(device)
+        logger.info(
+            "디바이스가 등록되었습니다.",
+            store_id=str(store_id),
+            device_id=str(device.id),
+            device_code=device_code,
+        )
         return device
