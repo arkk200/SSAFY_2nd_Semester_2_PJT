@@ -26,12 +26,20 @@ depends_on: str | Sequence[str] | None = None
 def upgrade() -> None:
     """모든 테이블을 의존성 순서에 따라 생성한다."""
 
+    # UUID 생성 함수(gen_random_uuid) 사용을 위한 확장 보장
+    op.execute("CREATE EXTENSION IF NOT EXISTS pgcrypto")
+
     # ──────────────────────────────────────────────
     # 1. stores — 매장 테이블
     # ──────────────────────────────────────────────
     op.create_table(
         "stores",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column("name", sa.String(100), nullable=False),
         sa.Column("location", sa.String(200), nullable=True),
         sa.Column("status", sa.String(16), nullable=False, server_default="active"),
@@ -51,7 +59,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "devices",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column(
             "store_id",
             UUID(as_uuid=True),
@@ -89,7 +102,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "users",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column("email", sa.String(255), unique=True, nullable=False),
         sa.Column("password_hash", sa.String(255), nullable=False),
         sa.Column("full_name", sa.String(100), nullable=False),
@@ -131,7 +149,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "garments",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column("brand", sa.String(64), nullable=False),
         sa.Column("category", sa.String(32), nullable=False),
         sa.Column("sku_code", sa.String(64), unique=True, nullable=False),
@@ -163,7 +186,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "garment_sizes",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column(
             "garment_id",
             UUID(as_uuid=True),
@@ -197,7 +225,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "garment_materials",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column(
             "garment_id",
             UUID(as_uuid=True),
@@ -250,7 +283,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "fitting_sessions",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column("store_id", UUID(as_uuid=True), nullable=False),
         sa.Column("device_id", UUID(as_uuid=True), nullable=False),
         sa.Column(
@@ -318,7 +356,12 @@ def upgrade() -> None:
     # ──────────────────────────────────────────────
     op.create_table(
         "fitting_events",
-        sa.Column("id", UUID(as_uuid=True), primary_key=True, default=sa.text("gen_random_uuid()")),
+        sa.Column(
+            "id",
+            UUID(as_uuid=True),
+            primary_key=True,
+            server_default=sa.text("gen_random_uuid()"),
+        ),
         sa.Column("session_id", UUID(as_uuid=True), nullable=False),
         sa.Column("garment_id", UUID(as_uuid=True), nullable=False),
         sa.Column("selected_size", sa.String(8), nullable=False),
