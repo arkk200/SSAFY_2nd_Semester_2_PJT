@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: AutoFit
+    orgId: 1
+    folder: AutoFit
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards
