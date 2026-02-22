@@ -4,6 +4,9 @@
 """
 
 from fastapi import APIRouter
+from fastapi.responses import Response
+
+from app.core.metrics import METRICS_CONTENT_TYPE, render_metrics
 
 router = APIRouter(tags=["시스템"])
 
@@ -20,3 +23,12 @@ async def health_check() -> dict:
         상태 정보 딕셔너리
     """
     return {"status": "ok", "version": "0.1.0"}
+
+
+@router.get(
+    "/metrics",
+    include_in_schema=False,
+)
+async def metrics() -> Response:
+    """Prometheus 메트릭을 반환한다."""
+    return Response(content=render_metrics(), media_type=METRICS_CONTENT_TYPE)

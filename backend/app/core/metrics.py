@@ -1,0 +1,72 @@
+"""Prometheus 메트릭 계측 모듈.
+
+HTTP 요청과 핵심 비즈니스 이벤트를 계측한다.
+"""
+
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+
+METRICS_CONTENT_TYPE = CONTENT_TYPE_LATEST
+
+HTTP_REQUEST_TOTAL = Counter(
+    "autofit_http_request_total",
+    "HTTP 요청 총합",
+    ["method", "path", "status_code"],
+)
+
+HTTP_REQUEST_DURATION_SECONDS = Histogram(
+    "autofit_http_request_duration_seconds",
+    "HTTP 요청 처리 시간(초)",
+    ["method", "path"],
+    buckets=(0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0),
+)
+
+AUTH_ATTEMPT_TOTAL = Counter(
+    "autofit_auth_attempt_total",
+    "인증 시도 총합",
+    ["result"],
+)
+
+FITTING_SESSION_TOTAL = Counter(
+    "autofit_fitting_session_total",
+    "피팅 세션 처리 총합",
+    ["action"],
+)
+
+FITTING_EVENT_TOTAL = Counter(
+    "autofit_fitting_event_total",
+    "피팅 이벤트 처리 총합",
+    ["status"],
+)
+
+
+def record_http_request(method: str, path: str, status_code: int, duration_seconds: float) -> None:
+    """HTTP 요청 메트릭을 기록한다."""
+    labels = {
+        "method": method.upper(),
+        "path": path,
+        "status_code": str(status_code),
+    }
+    HTTP_REQUEST_TOTAL.labels(**labels).inc()
+    HTTP_REQUEST_DURATION_SECONDS.labels(method=method.upper(), path=path).observe(duration_seconds)
+
+
+def record_auth_attempt(result: str) -> None:
+    """인증 시도 결과를 기록한다."""
+    AUTH_ATTEMPT_TOTAL.labels(result=result).inc()
+
+
+def record_fitting_session(action: str) -> None:
+    """피팅 세션 처리 결과를 기록한다."""
+    FITTING_SESSION_TOTAL.labels(action=action).inc()
+
+
+def record_fitting_event(status: str, count: int = 1) -> None:
+    """피팅 이벤트 처리 결과를 기록한다."""
+    if count <= 0:
+        return
+    FITTING_EVENT_TOTAL.labels(status=status).inc(count)
+
+
+def render_metrics() -> bytes:
+    """Prometheus 수집용 메트릭 페이로드를 반환한다."""
+    return generate_latest()

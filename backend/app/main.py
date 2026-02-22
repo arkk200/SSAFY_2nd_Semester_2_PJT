@@ -1,13 +1,12 @@
 """FastAPI 애플리케이션 팩토리 모듈.
 
-앱 인스턴스 생성, 라우터 등록, 미들웨어 설정을 담당한다.
+앱 인스턴스 생성, 라우터 등록, 미들웨어/예외 핸들러 설정을 담당한다.
 """
 
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.fitting import router as fitting_router
@@ -15,7 +14,11 @@ from app.api.v1.garments import router as garments_router
 from app.api.v1.health import router as health_router
 from app.api.v1.stores import router as stores_router
 from app.core.cache import close_redis
-from app.core.logging import setup_logging
+from app.core.exceptions import register_exception_handlers
+from app.core.logging import get_logger, setup_logging
+from app.core.middleware import register_middleware
+
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
@@ -26,9 +29,12 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """
     # 시작 시
     setup_logging()
+    logger.info("애플리케이션이 시작되었습니다.")
     yield
     # 종료 시 (리소스 정리)
+    logger.info("애플리케이션 종료 절차를 시작합니다.")
     await close_redis()
+    logger.info("애플리케이션이 정상 종료되었습니다.")
 
 
 def create_app() -> FastAPI:
@@ -93,14 +99,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # CORS 미들웨어 설정 (프론트엔드 개발 서버 허용)
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["http://localhost:5173"],  # 프론트엔드 개발 서버
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    # 예외 핸들러 등록
+    register_exception_handlers(app)
+
+    # 미들웨어 등록 (CORS + 요청 로깅/메트릭)
+    register_middleware(app)
 
     # API v1 라우터 등록
     app.include_router(health_router, prefix="/api/v1")
