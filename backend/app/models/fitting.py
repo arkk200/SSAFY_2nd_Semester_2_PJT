@@ -38,23 +38,17 @@ class FittingSession(Base):
 
     __tablename__ = "fitting_sessions"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     store_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     device_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("now()")
     )
-    ended_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # 성능 지표
     avg_fps: Mapped[float | None] = mapped_column(Numeric(5, 2), nullable=True)
     p95_latency_ms: Mapped[float | None] = mapped_column(Numeric(7, 2), nullable=True)
-    error_count: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default=text("0")
-    )
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
 
     # 관계
     store: Mapped[Store] = relationship(back_populates="fitting_sessions")
@@ -111,15 +105,9 @@ class FittingEvent(Base):
 
     __tablename__ = "fitting_events"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
-    session_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), nullable=False
-    )
-    garment_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), nullable=False
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    garment_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     selected_size: Mapped[str] = mapped_column(String(8), nullable=False)
     fit_class: Mapped[str] = mapped_column(String(16), nullable=False)
     # AI 분석 결과 — JSONB 타입 사용

@@ -32,9 +32,7 @@ class Garment(Base):
 
     __tablename__ = "garments"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     brand: Mapped[str] = mapped_column(String(64), nullable=False)
     category: Mapped[str] = mapped_column(String(32), nullable=False)
     sku_code: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
@@ -43,12 +41,8 @@ class Garment(Base):
     texture_uri: Mapped[str | None] = mapped_column(Text, nullable=True)
     mesh_uri: Mapped[str | None] = mapped_column(Text, nullable=True)
     thumbnail_uri: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(16), nullable=False, server_default="draft"
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        nullable=False, server_default=text("now()")
-    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="draft")
+    created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(
         nullable=False, server_default=text("now()"), onupdate=datetime.utcnow
     )
@@ -85,9 +79,7 @@ class GarmentSize(Base):
 
     __tablename__ = "garment_sizes"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     garment_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("garments.id", ondelete="CASCADE"),
@@ -114,9 +106,7 @@ class GarmentSize(Base):
         CheckConstraint("waist_cm > 0", name="chk_garment_sizes_waist_cm"),
         CheckConstraint("sleeve_cm > 0", name="chk_garment_sizes_sleeve_cm"),
         CheckConstraint("length_cm > 0", name="chk_garment_sizes_length_cm"),
-        UniqueConstraint(
-            "garment_id", "size_label", name="uq_garment_sizes_garment_size"
-        ),
+        UniqueConstraint("garment_id", "size_label", name="uq_garment_sizes_garment_size"),
         Index("idx_garment_sizes_garment_id", "garment_id"),
     )
 
@@ -130,9 +120,7 @@ class GarmentMaterial(Base):
 
     __tablename__ = "garment_materials"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     garment_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("garments.id", ondelete="CASCADE"),
@@ -144,15 +132,11 @@ class GarmentMaterial(Base):
     stretch_warp: Mapped[float | None] = mapped_column(Numeric(6, 4), nullable=True)
     stretch_weft: Mapped[float | None] = mapped_column(Numeric(6, 4), nullable=True)
     # 물리 파라미터 — 양수 강제
-    bending_stiffness: Mapped[float | None] = mapped_column(
-        Numeric(8, 5), nullable=True
-    )
+    bending_stiffness: Mapped[float | None] = mapped_column(Numeric(8, 5), nullable=True)
     shear_coeff: Mapped[float | None] = mapped_column(Numeric(8, 5), nullable=True)
     areal_density: Mapped[float | None] = mapped_column(Numeric(8, 3), nullable=True)
     # 품질 등급 (A=최고, C=기본)
-    quality_grade: Mapped[str] = mapped_column(
-        String(1), nullable=False, server_default="C"
-    )
+    quality_grade: Mapped[str] = mapped_column(String(1), nullable=False, server_default="C")
 
     # 관계
     garment: Mapped["Garment"] = relationship(back_populates="material")

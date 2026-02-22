@@ -29,17 +29,11 @@ class Store(Base):
 
     __tablename__ = "stores"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     location: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(16), nullable=False, server_default="active"
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        nullable=False, server_default=text("now()")
-    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")
+    created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(
         nullable=False, server_default=text("now()"), onupdate=datetime.utcnow
     )
@@ -49,9 +43,7 @@ class Store(Base):
         back_populates="store", cascade="all, delete-orphan"
     )
     users: Mapped[list[User]] = relationship(back_populates="store")
-    fitting_sessions: Mapped[list[FittingSession]] = relationship(
-        back_populates="store"
-    )
+    fitting_sessions: Mapped[list[FittingSession]] = relationship(back_populates="store")
 
     __table_args__ = (
         CheckConstraint(
@@ -71,33 +63,23 @@ class Device(Base):
 
     __tablename__ = "devices"
 
-    id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
-    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     store_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("stores.id", ondelete="CASCADE"),
         nullable=False,
     )
-    device_code: Mapped[str] = mapped_column(
-        String(32), unique=True, nullable=False
-    )
+    device_code: Mapped[str] = mapped_column(String(32), unique=True, nullable=False)
     gpu_model: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    status: Mapped[str] = mapped_column(
-        String(16), nullable=False, server_default="offline"
-    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="offline")
     api_key_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     api_key_issued_at: Mapped[datetime | None] = mapped_column(nullable=True)
     last_heartbeat: Mapped[datetime | None] = mapped_column(nullable=True)
-    created_at: Mapped[datetime] = mapped_column(
-        nullable=False, server_default=text("now()")
-    )
+    created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
 
     # 관계
     store: Mapped[Store] = relationship(back_populates="devices")
-    fitting_sessions: Mapped[list[FittingSession]] = relationship(
-        back_populates="device"
-    )
+    fitting_sessions: Mapped[list[FittingSession]] = relationship(back_populates="device")
 
     __table_args__ = (
         CheckConstraint(
