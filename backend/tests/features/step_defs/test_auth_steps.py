@@ -106,10 +106,10 @@ def 만료된_리프레시_토큰(context):
 
 
 @when("올바른 이메일과 비밀번호로 로그인을 요청한다")
-async def 올바른_로그인(async_client, context):
+async def 올바른_로그인(db_async_client, context):
     """정상 자격증명으로 로그인 API를 호출한다."""
     user = context["user"]
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/auth/login",
         json={"email": user.email, "password": context["password"]},
     )
@@ -117,10 +117,10 @@ async def 올바른_로그인(async_client, context):
 
 
 @when("잘못된 비밀번호로 로그인을 요청한다")
-async def 잘못된_비밀번호_로그인(async_client, context):
+async def 잘못된_비밀번호_로그인(db_async_client, context):
     """잘못된 비밀번호로 로그인 API를 호출한다."""
     user = context["user"]
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/auth/login",
         json={"email": user.email, "password": "wrongpassword123"},
     )
@@ -128,9 +128,9 @@ async def 잘못된_비밀번호_로그인(async_client, context):
 
 
 @when("존재하지 않는 이메일로 로그인을 요청한다")
-async def 없는_이메일_로그인(async_client, context):
+async def 없는_이메일_로그인(db_async_client, context):
     """존재하지 않는 이메일로 로그인 API를 호출한다."""
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/auth/login",
         json={"email": "notexist@test.com", "password": "testpassword123"},
     )
@@ -138,9 +138,9 @@ async def 없는_이메일_로그인(async_client, context):
 
 
 @when("리프레시 토큰으로 토큰 갱신을 요청한다")
-async def 토큰_갱신_요청(async_client, context):
+async def 토큰_갱신_요청(db_async_client, context):
     """리프레시 토큰으로 갱신 API를 호출한다."""
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/auth/refresh",
         json={"refresh_token": context["refresh_token"]},
     )
@@ -148,9 +148,9 @@ async def 토큰_갱신_요청(async_client, context):
 
 
 @when("인증 헤더 없이 내 정보 조회를 요청한다")
-async def 인증없이_접근(async_client, context):
+async def 인증없이_접근(db_async_client, context):
     """인증 없이 /auth/me 엔드포인트를 호출한다."""
-    response = await async_client.get("/api/v1/auth/me")
+    response = await db_async_client.get("/api/v1/auth/me")
     context["response"] = response
 
 

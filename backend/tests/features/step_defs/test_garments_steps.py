@@ -100,11 +100,17 @@ async def 관리자_로그인(db_session, context):
     await _create_admin_and_login(db_session, context)
 
 
+@given("활성 상태의 관리자 계정이 존재한다")
+async def 활성_관리자_계정(db_session, context):
+    """Background에서 사용할 활성 관리자 계정을 보장한다."""
+    await _create_admin_and_login(db_session, context)
+
+
 @given(parsers.parse('SKU "{sku}"인 의류가 이미 존재한다'))
-async def SKU_의류_존재(async_client, context, sku):
+async def SKU_의류_존재(db_async_client, context, sku):
     """지정된 SKU의 의류를 미리 등록한다."""
     payload = _make_garment_payload(sku=sku)
-    await async_client.post(
+    await db_async_client.post(
         "/api/v1/garments",
         json=payload,
         headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -112,10 +118,10 @@ async def SKU_의류_존재(async_client, context, sku):
 
 
 @given(parsers.parse('SKU "{sku}"인 의류가 등록되어 있다'))
-async def SKU_의류_등록(async_client, context, sku):
+async def SKU_의류_등록(db_async_client, context, sku):
     """지정된 SKU의 의류를 미리 등록한다."""
     payload = _make_garment_payload(sku=sku)
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/garments",
         json=payload,
         headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -124,11 +130,11 @@ async def SKU_의류_등록(async_client, context, sku):
 
 
 @given("의류 3건이 등록되어 있다")
-async def 의류_3건_등록(async_client, context):
+async def 의류_3건_등록(db_async_client, context):
     """테스트용 의류 3건을 등록한다."""
     for i in range(3):
         payload = _make_garment_payload(sku=f"TST-LIST-{i:03d}")
-        await async_client.post(
+        await db_async_client.post(
             "/api/v1/garments",
             json=payload,
             headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -136,18 +142,18 @@ async def 의류_3건_등록(async_client, context):
 
 
 @given(parsers.parse('카테고리 "{cat1}" 의류 {n1:d}건과 "{cat2}" 의류 {n2:d}건이 등록되어 있다'))
-async def 카테고리별_의류_등록(async_client, context, cat1, n1, cat2, n2):
+async def 카테고리별_의류_등록(db_async_client, context, cat1, n1, cat2, n2):
     """카테고리별 의류를 등록한다."""
     for i in range(n1):
         payload = _make_garment_payload(sku=f"TST-{cat1.upper()}-{i:03d}", category=cat1)
-        await async_client.post(
+        await db_async_client.post(
             "/api/v1/garments",
             json=payload,
             headers={"Authorization": f"Bearer {context['auth_token']}"},
         )
     for i in range(n2):
         payload = _make_garment_payload(sku=f"TST-{cat2.upper()}-{i:03d}", category=cat2)
-        await async_client.post(
+        await db_async_client.post(
             "/api/v1/garments",
             json=payload,
             headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -175,10 +181,10 @@ async def viewer_로그인(db_session, context):
 
 
 @when("유효한 의류 정보로 등록을 요청한다")
-async def 의류_등록_요청(async_client, context):
+async def 의류_등록_요청(db_async_client, context):
     """유효한 의류 페이로드로 등록 API를 호출한다."""
     payload = _make_garment_payload(sku="TST-NEW-001")
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/garments",
         json=payload,
         headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -187,10 +193,10 @@ async def 의류_등록_요청(async_client, context):
 
 
 @when(parsers.parse('같은 SKU "{sku}"로 등록을 요청한다'))
-async def 중복_SKU_등록(async_client, context, sku):
+async def 중복_SKU_등록(db_async_client, context, sku):
     """이미 존재하는 SKU로 등록 API를 호출한다."""
     payload = _make_garment_payload(sku=sku)
-    response = await async_client.post(
+    response = await db_async_client.post(
         "/api/v1/garments",
         json=payload,
         headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -199,9 +205,9 @@ async def 중복_SKU_등록(async_client, context, sku):
 
 
 @when("의류 목록을 조회한다")
-async def 의류_목록_조회(async_client, context):
+async def 의류_목록_조회(db_async_client, context):
     """의류 목록 API를 호출한다."""
-    response = await async_client.get(
+    response = await db_async_client.get(
         "/api/v1/garments",
         headers={"Authorization": f"Bearer {context['auth_token']}"},
     )
@@ -209,9 +215,9 @@ async def 의류_목록_조회(async_client, context):
 
 
 @when(parsers.parse('카테고리 "{category}"로 의류 목록을 필터링한다'))
-async def 카테고리_필터(async_client, context, category):
+async def 카테고리_필터(db_async_client, context, category):
     """카테고리 쿼리 파라미터로 목록 API를 호출한다."""
-    response = await async_client.get(
+    response = await db_async_client.get(
         "/api/v1/garments",
         params={"category": category},
         headers={"Authorization": f"Bearer {context['auth_token']}"},
@@ -220,9 +226,9 @@ async def 카테고리_필터(async_client, context, category):
 
 
 @when(parsers.parse('SKU "{sku}"로 의류 상세를 조회한다'))
-async def SKU_상세_조회(async_client, context, sku):
+async def SKU_상세_조회(db_async_client, context, sku):
     """SKU로 의류 상세 API를 호출한다."""
-    response = await async_client.get(
+    response = await db_async_client.get(
         f"/api/v1/garments/{sku}",
         headers={"Authorization": f"Bearer {context['auth_token']}"},
     )
@@ -230,9 +236,9 @@ async def SKU_상세_조회(async_client, context, sku):
 
 
 @when(parsers.parse('존재하지 않는 SKU "{sku}"로 의류 상세를 조회한다'))
-async def 없는_SKU_조회(async_client, context, sku):
+async def 없는_SKU_조회(db_async_client, context, sku):
     """존재하지 않는 SKU로 상세 API를 호출한다."""
-    response = await async_client.get(
+    response = await db_async_client.get(
         f"/api/v1/garments/{sku}",
         headers={"Authorization": f"Bearer {context['auth_token']}"},
     )
@@ -240,10 +246,10 @@ async def 없는_SKU_조회(async_client, context, sku):
 
 
 @when("해당 의류를 삭제 요청한다")
-async def 의류_삭제(async_client, context):
+async def 의류_삭제(db_async_client, context):
     """의류 삭제 API를 호출한다."""
     garment_id = context["garment_id"]
-    response = await async_client.delete(
+    response = await db_async_client.delete(
         f"/api/v1/garments/{garment_id}",
         headers={"Authorization": f"Bearer {context['auth_token']}"},
     )
