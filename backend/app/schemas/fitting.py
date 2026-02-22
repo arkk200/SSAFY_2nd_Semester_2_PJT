@@ -22,23 +22,27 @@ FitClass = Literal["tight", "slim", "regular", "relaxed", "oversized"]
 class FitScoresDTO(AutoFitBaseModel):
     """부위별 핏 점수."""
 
-    chest: float = Field(ge=0, le=1)
-    shoulder: float = Field(ge=0, le=1)
-    waist: float = Field(ge=0, le=1)
-    sleeve: float = Field(ge=0, le=1)
+    chest: float = Field(ge=0, le=1, description="가슴 핏 점수 (0~1)", examples=[0.85])
+    shoulder: float = Field(ge=0, le=1, description="어깨 핏 점수 (0~1)", examples=[0.92])
+    waist: float = Field(ge=0, le=1, description="허리 핏 점수 (0~1)", examples=[0.78])
+    sleeve: float = Field(ge=0, le=1, description="소매 핏 점수 (0~1)", examples=[0.88])
 
 
 class BodyMeasurementsDTO(AutoFitBaseModel):
     """신체 측정값."""
 
-    height_cm: float = Field(gt=0)
-    shoulder_cm: float = Field(gt=0)
-    chest_cm: float = Field(gt=0)
-    waist_cm: float = Field(gt=0)
-    hip_cm: float = Field(gt=0)
-    sleeve_cm: float = Field(gt=0)
-    inseam_cm: float | None = Field(default=None, gt=0)
-    torso_cm: float | None = Field(default=None, gt=0)
+    height_cm: float = Field(gt=0, description="키 (cm)", examples=[175.5])
+    shoulder_cm: float = Field(gt=0, description="어깨 너비 (cm)", examples=[45.0])
+    chest_cm: float = Field(gt=0, description="가슴 둘레 (cm)", examples=[98.0])
+    waist_cm: float = Field(gt=0, description="허리 둘레 (cm)", examples=[82.0])
+    hip_cm: float = Field(gt=0, description="엉덩이 둘레 (cm)", examples=[96.0])
+    sleeve_cm: float = Field(gt=0, description="소매 길이 (cm)", examples=[60.5])
+    inseam_cm: float | None = Field(
+        default=None, gt=0, description="인심 길이 (cm)", examples=[80.0]
+    )
+    torso_cm: float | None = Field(
+        default=None, gt=0, description="상체 길이 (cm)", examples=[65.0]
+    )
 
 
 # --- 세션 DTO ---
@@ -47,76 +51,114 @@ class BodyMeasurementsDTO(AutoFitBaseModel):
 class SessionStartRequest(AutoFitBaseModel):
     """피팅 세션 시작 요청."""
 
-    store_id: UUID
-    device_id: UUID
+    store_id: UUID = Field(
+        description="피팅이 진행되는 매장 ID",
+        examples=["550e8400-e29b-41d4-a716-446655440100"],
+    )
+    device_id: UUID = Field(
+        description="피팅에 사용되는 디바이스 ID",
+        examples=["550e8400-e29b-41d4-a716-446655440200"],
+    )
 
 
 class SessionStartResponse(AutoFitBaseModel):
     """피팅 세션 시작 응답."""
 
-    id: UUID
-    store_id: UUID
-    device_id: UUID
-    started_at: datetime
-    ended_at: datetime | None = None
-    avg_fps: Decimal | None = None
-    p95_latency_ms: Decimal | None = None
-    error_count: int = 0
+    id: UUID = Field(
+        description="생성된 세션 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440300"]
+    )
+    store_id: UUID = Field(description="매장 ID", examples=["550e8400-e29b-41d4-a716-446655440100"])
+    device_id: UUID = Field(
+        description="디바이스 ID", examples=["550e8400-e29b-41d4-a716-446655440200"]
+    )
+    started_at: datetime = Field(description="세션 시작 시각", examples=["2026-01-15T09:00:00Z"])
+    ended_at: datetime | None = Field(default=None, description="세션 종료 시각")
+    avg_fps: Decimal | None = Field(default=None, description="평균 FPS")
+    p95_latency_ms: Decimal | None = Field(default=None, description="P95 지연 시간 (ms)")
+    error_count: int = Field(default=0, description="오류 발생 횟수", examples=[0])
 
 
 class SessionCloseRequest(AutoFitBaseModel):
     """피팅 세션 종료 요청."""
 
-    avg_fps: Decimal | None = Field(default=None, gt=0)
-    p95_latency_ms: Decimal | None = Field(default=None, gt=0)
-    error_count: int | None = Field(default=None, ge=0)
+    avg_fps: Decimal | None = Field(
+        default=None, gt=0, description="세션 평균 FPS", examples=[29.5]
+    )
+    p95_latency_ms: Decimal | None = Field(
+        default=None, gt=0, description="P95 지연 시간 (ms)", examples=[45.2]
+    )
+    error_count: int | None = Field(
+        default=None, ge=0, description="세션 중 오류 발생 횟수", examples=[0]
+    )
 
 
 class SessionCloseResponse(AutoFitBaseModel):
     """피팅 세션 종료 응답."""
 
-    id: UUID
-    started_at: datetime
-    ended_at: datetime
-    duration_seconds: int
-    avg_fps: Decimal | None = None
-    p95_latency_ms: Decimal | None = None
-    error_count: int = 0
-    event_count: int = Field(ge=0)
+    id: UUID = Field(
+        description="세션 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440300"]
+    )
+    started_at: datetime = Field(description="세션 시작 시각", examples=["2026-01-15T09:00:00Z"])
+    ended_at: datetime = Field(description="세션 종료 시각", examples=["2026-01-15T09:15:00Z"])
+    duration_seconds: int = Field(description="세션 지속 시간 (초)", examples=[900])
+    avg_fps: Decimal | None = Field(default=None, description="평균 FPS", examples=[29.5])
+    p95_latency_ms: Decimal | None = Field(
+        default=None, description="P95 지연 시간 (ms)", examples=[45.2]
+    )
+    error_count: int = Field(default=0, description="오류 발생 횟수", examples=[0])
+    event_count: int = Field(ge=0, description="세션 내 피팅 이벤트 수", examples=[12])
 
 
 class SessionSummary(AutoFitBaseModel):
     """세션 목록 조회 요약."""
 
-    id: UUID
-    store_id: UUID
-    store_name: str
-    device_id: UUID
-    device_code: str
-    started_at: datetime
-    ended_at: datetime | None = None
-    duration_seconds: int | None = None
-    avg_fps: Decimal | None = None
-    p95_latency_ms: Decimal | None = None
-    error_count: int = 0
-    event_count: int = Field(ge=0)
+    id: UUID = Field(
+        description="세션 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440300"]
+    )
+    store_id: UUID = Field(description="매장 ID", examples=["550e8400-e29b-41d4-a716-446655440100"])
+    store_name: str = Field(description="매장명", examples=["강남 플래그십"])
+    device_id: UUID = Field(
+        description="디바이스 ID", examples=["550e8400-e29b-41d4-a716-446655440200"]
+    )
+    device_code: str = Field(description="디바이스 코드", examples=["MIRROR-GN-01"])
+    started_at: datetime = Field(description="세션 시작 시각", examples=["2026-01-15T09:00:00Z"])
+    ended_at: datetime | None = Field(default=None, description="세션 종료 시각")
+    duration_seconds: int | None = Field(
+        default=None, description="세션 지속 시간 (초)", examples=[900]
+    )
+    avg_fps: Decimal | None = Field(default=None, description="평균 FPS", examples=[29.5])
+    p95_latency_ms: Decimal | None = Field(
+        default=None, description="P95 지연 시간 (ms)", examples=[45.2]
+    )
+    error_count: int = Field(default=0, description="오류 발생 횟수", examples=[0])
+    event_count: int = Field(ge=0, description="세션 내 피팅 이벤트 수", examples=[12])
 
 
 class SessionDetailResponse(AutoFitBaseModel):
     """세션 상세 응답."""
 
-    id: UUID
-    store_id: UUID
-    store_name: str
-    device_id: UUID
-    device_code: str
-    started_at: datetime
-    ended_at: datetime | None = None
-    duration_seconds: int | None = None
-    avg_fps: Decimal | None = None
-    p95_latency_ms: Decimal | None = None
-    error_count: int = 0
-    events: list[FittingEventDTO] = Field(default_factory=list)
+    id: UUID = Field(
+        description="세션 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440300"]
+    )
+    store_id: UUID = Field(description="매장 ID", examples=["550e8400-e29b-41d4-a716-446655440100"])
+    store_name: str = Field(description="매장명", examples=["강남 플래그십"])
+    device_id: UUID = Field(
+        description="디바이스 ID", examples=["550e8400-e29b-41d4-a716-446655440200"]
+    )
+    device_code: str = Field(description="디바이스 코드", examples=["MIRROR-GN-01"])
+    started_at: datetime = Field(description="세션 시작 시각", examples=["2026-01-15T09:00:00Z"])
+    ended_at: datetime | None = Field(default=None, description="세션 종료 시각")
+    duration_seconds: int | None = Field(
+        default=None, description="세션 지속 시간 (초)", examples=[900]
+    )
+    avg_fps: Decimal | None = Field(default=None, description="평균 FPS", examples=[29.5])
+    p95_latency_ms: Decimal | None = Field(
+        default=None, description="P95 지연 시간 (ms)", examples=[45.2]
+    )
+    error_count: int = Field(default=0, description="오류 발생 횟수", examples=[0])
+    events: list[FittingEventDTO] = Field(
+        default_factory=list, description="세션 내 피팅 이벤트 목록"
+    )
 
 
 # --- 이벤트 DTO ---
@@ -125,50 +167,78 @@ class SessionDetailResponse(AutoFitBaseModel):
 class FittingEventCreateRequest(AutoFitBaseModel):
     """피팅 이벤트 생성 요청."""
 
-    session_id: UUID
-    garment_id: UUID
-    selected_size: SizeLabel
-    fit_class: FitClass
-    fit_scores: FitScoresDTO
-    body_measurements: BodyMeasurementsDTO | None = None
-    confidence: float = Field(ge=0, le=1)
-    recommendation: SizeLabel | None = None
+    session_id: UUID = Field(
+        description="피팅 세션 ID",
+        examples=["550e8400-e29b-41d4-a716-446655440300"],
+    )
+    garment_id: UUID = Field(
+        description="피팅 대상 의류 ID",
+        examples=["550e8400-e29b-41d4-a716-446655440030"],
+    )
+    selected_size: SizeLabel = Field(description="사용자가 선택한 사이즈", examples=["M"])
+    fit_class: FitClass = Field(description="핏 분류 결과", examples=["regular"])
+    fit_scores: FitScoresDTO = Field(description="부위별 핏 점수")
+    body_measurements: BodyMeasurementsDTO | None = Field(
+        default=None, description="신체 측정값 (선택)"
+    )
+    confidence: float = Field(ge=0, le=1, description="핏 판정 신뢰도 (0~1)", examples=[0.92])
+    recommendation: SizeLabel | None = Field(
+        default=None, description="추천 사이즈", examples=["L"]
+    )
 
 
 class FittingEventBatchRequest(AutoFitBaseModel):
     """피팅 이벤트 일괄 생성 요청 (최대 50개)."""
 
-    events: list[FittingEventCreateRequest] = Field(min_length=1, max_length=50)
+    events: list[FittingEventCreateRequest] = Field(
+        min_length=1, max_length=50, description="피팅 이벤트 목록 (1~50개)"
+    )
 
 
 class FittingEventDTO(AutoFitBaseModel):
     """피팅 이벤트 응답."""
 
-    id: UUID
-    session_id: UUID
-    garment_id: UUID
-    garment_name: str | None = None
-    garment_sku: str | None = None
-    garment_brand: str | None = None
-    selected_size: SizeLabel
-    fit_class: FitClass
-    fit_scores: FitScoresDTO
-    body_measurements: BodyMeasurementsDTO | None = None
-    confidence: float
-    recommendation: SizeLabel | None = None
-    timestamp: datetime
+    id: UUID = Field(
+        description="이벤트 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440400"]
+    )
+    session_id: UUID = Field(
+        description="피팅 세션 ID", examples=["550e8400-e29b-41d4-a716-446655440300"]
+    )
+    garment_id: UUID = Field(
+        description="피팅 대상 의류 ID", examples=["550e8400-e29b-41d4-a716-446655440030"]
+    )
+    garment_name: str | None = Field(
+        default=None, description="의류 상품명", examples=["베이직 라운드넥 티셔츠"]
+    )
+    garment_sku: str | None = Field(
+        default=None, description="의류 SKU 코드", examples=["TS-BK-001"]
+    )
+    garment_brand: str | None = Field(
+        default=None, description="의류 브랜드명", examples=["AUTOFIT"]
+    )
+    selected_size: SizeLabel = Field(description="사용자가 선택한 사이즈", examples=["M"])
+    fit_class: FitClass = Field(description="핏 분류 결과", examples=["regular"])
+    fit_scores: FitScoresDTO = Field(description="부위별 핏 점수")
+    body_measurements: BodyMeasurementsDTO | None = Field(default=None, description="신체 측정값")
+    confidence: float = Field(description="핏 판정 신뢰도 (0~1)", examples=[0.92])
+    recommendation: SizeLabel | None = Field(
+        default=None, description="추천 사이즈", examples=["L"]
+    )
+    timestamp: datetime = Field(description="이벤트 발생 시각", examples=["2026-01-15T09:05:30Z"])
 
 
 class FittingEventBatchResultItem(AutoFitBaseModel):
     """배치 이벤트 개별 결과."""
 
-    id: UUID
-    status: Literal["created", "failed"]
+    id: UUID = Field(
+        description="이벤트 고유 식별자", examples=["550e8400-e29b-41d4-a716-446655440400"]
+    )
+    status: Literal["created", "failed"] = Field(description="개별 이벤트 처리 결과")
 
 
 class FittingEventBatchResponse(AutoFitBaseModel):
     """피팅 이벤트 배치 생성 응답."""
 
-    created_count: int = Field(ge=0)
-    failed_count: int = Field(ge=0)
-    events: list[FittingEventBatchResultItem]
+    created_count: int = Field(ge=0, description="성공적으로 생성된 이벤트 수", examples=[48])
+    failed_count: int = Field(ge=0, description="생성 실패한 이벤트 수", examples=[2])
+    events: list[FittingEventBatchResultItem] = Field(description="개별 이벤트 처리 결과 목록")
