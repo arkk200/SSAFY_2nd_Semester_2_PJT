@@ -42,6 +42,50 @@ export function TableSkeleton({ rows = 5 }: { rows?: number }): React.ReactEleme
   )
 }
 
+/** 상세 페이지 스켈레톤 (헤더 + 카드 2개) */
+export function DetailSkeleton(): React.ReactElement {
+  return (
+    <div className="animate-pulse space-y-6">
+      {/* 헤더 스켈레톤 */}
+      <div className="flex items-center gap-4">
+        <div className="h-9 w-9 rounded-lg bg-gray-200" />
+        <div className="space-y-2">
+          <div className="h-7 w-48 rounded bg-gray-200" />
+          <div className="h-4 w-32 rounded bg-gray-200" />
+        </div>
+      </div>
+      {/* 기본 정보 카드 스켈레톤 */}
+      <div className="rounded-lg border bg-white p-6">
+        <div className="mb-4 h-5 w-24 rounded bg-gray-200" />
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-2">
+              <div className="h-3 w-16 rounded bg-gray-200" />
+              <div className="h-5 w-24 rounded bg-gray-200" />
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* 테이블 카드 스켈레톤 */}
+      <div className="rounded-lg border bg-white p-6">
+        <div className="mb-4 h-5 w-28 rounded bg-gray-200" />
+        <div className="space-y-3">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="flex gap-4">
+              <div className="h-4 w-12 rounded bg-gray-200" />
+              <div className="h-4 w-16 rounded bg-gray-200" />
+              <div className="h-4 w-16 rounded bg-gray-200" />
+              <div className="h-4 w-16 rounded bg-gray-200" />
+              <div className="h-4 w-16 rounded bg-gray-200" />
+              <div className="h-4 w-16 rounded bg-gray-200" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** 페이지 전체 스켈레톤 (카드 4개 + 테이블) */
 export function PageSkeleton(): React.ReactElement {
   return (
