@@ -16,3 +16,6 @@
 **/htmlcov
 data/garment_meshes/*.obj
 data/garment_meshes/*.glb
+.env
+.env.*
+!.env.example
