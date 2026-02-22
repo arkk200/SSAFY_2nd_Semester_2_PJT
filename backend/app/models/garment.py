@@ -5,7 +5,7 @@ ERD v1.1 §4.4~4.6 기준. Garment, GarmentSize, GarmentMaterial 3개 모델을 
 """
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     CheckConstraint,
@@ -44,7 +44,7 @@ class Garment(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="draft")
     created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(
-        nullable=False, server_default=text("now()"), onupdate=datetime.utcnow
+        nullable=False, server_default=text("now()"), onupdate=lambda: datetime.now(UTC)
     )
 
     # 관계

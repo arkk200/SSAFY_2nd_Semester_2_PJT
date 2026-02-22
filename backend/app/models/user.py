@@ -7,7 +7,7 @@ ERD v1.1 §4.3 기준. 이메일 형식, 소문자 강제, 역할-매장 매핑 
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, String, text
@@ -45,7 +45,7 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(
-        nullable=False, server_default=text("now()"), onupdate=datetime.utcnow
+        nullable=False, server_default=text("now()"), onupdate=lambda: datetime.now(UTC)
     )
 
     # 관계

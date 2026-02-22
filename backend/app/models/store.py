@@ -6,7 +6,7 @@ ERD v1.1 §4.1~4.2 기준. 모든 제약조건을 DB 레벨에서 강제한다.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, UniqueConstraint, text
@@ -35,7 +35,7 @@ class Store(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="active")
     created_at: Mapped[datetime] = mapped_column(nullable=False, server_default=text("now()"))
     updated_at: Mapped[datetime] = mapped_column(
-        nullable=False, server_default=text("now()"), onupdate=datetime.utcnow
+        nullable=False, server_default=text("now()"), onupdate=lambda: datetime.now(UTC)
     )
 
     # 관계
