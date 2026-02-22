@@ -42,3 +42,82 @@ export type MaterialGroup = 'knit' | 'cotton_woven' | 'stretch_blend' | 'default
 
 /** 사용자 역할 */
 export type UserRole = 'admin' | 'store_manager' | 'viewer'
+
+// --- 의류 상세 타입 ---
+
+/** 의류 사이즈 정보 */
+export interface GarmentSize {
+  id: string
+  size_label: SizeLabel
+  chest_cm: number
+  shoulder_cm: number
+  waist_cm: number
+  sleeve_cm: number
+  length_cm: number
+}
+
+/** 의류 재질 파라미터 */
+export interface GarmentMaterial {
+  id: string
+  material_group: MaterialGroup
+  stretch_warp: number
+  stretch_weft: number
+  bending_stiffness: number
+  shear_coeff: number
+  areal_density: number
+  quality_grade: 'A' | 'B' | 'C'
+}
+
+/** 의류 목록용 요약 타입 */
+export interface GarmentSummary {
+  id: string
+  sku_code: string
+  brand: string
+  category: GarmentCategory
+  name: string
+  thumbnail_uri: string | null
+  status: GarmentStatus
+  size_count: number
+  material_group: string | null
+  created_at: string
+}
+
+/** 의류 상세 조회 타입 */
+export interface GarmentDetail {
+  id: string
+  sku_code: string
+  brand: string
+  category: GarmentCategory
+  name: string
+  description: string | null
+  texture_uri: string | null
+  mesh_uri: string | null
+  thumbnail_uri: string | null
+  status: GarmentStatus
+  sizes: GarmentSize[]
+  material: GarmentMaterial | null
+  created_at: string
+  updated_at: string
+}
+
+/** 의류 등록 요청 페이로드 */
+export interface GarmentCreatePayload {
+  sku_code: string
+  brand: string
+  category: GarmentCategory
+  name: string
+  description?: string
+  sizes: Omit<GarmentSize, 'id'>[]
+  material?: Omit<GarmentMaterial, 'id'>
+}
+
+/** 사용자 프로필 */
+export interface UserProfile {
+  id: string
+  email: string
+  full_name: string
+  role: UserRole
+  store_id: string | null
+  is_active: boolean
+  created_at: string
+}
