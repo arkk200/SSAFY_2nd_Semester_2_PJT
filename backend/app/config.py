@@ -39,9 +39,14 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        """운영 환경 보안 설정을 검증한다."""
+        """비개발 환경의 보안 설정을 검증한다.
+
+        개발/테스트 환경을 화이트리스트로 관리하여,
+        staging·preview 등 모든 비개발 환경에서 보안 검증을 강제한다.
+        """
         normalized_env = self.app_env.lower()
-        if normalized_env not in {"production", "prod"}:
+        dev_environments = {"development", "dev", "local", "test"}
+        if normalized_env in dev_environments:
             return self
 
         is_default_secret = self.jwt_secret_key == "dev-secret-change-in-production"
