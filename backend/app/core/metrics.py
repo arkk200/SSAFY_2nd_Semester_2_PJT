@@ -5,6 +5,25 @@ HTTP 요청과 핵심 비즈니스 이벤트를 계측한다.
 
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
+# ---------- 이벤트 소비자 메트릭 ----------
+
+EVENT_CONSUMER_BATCH_TOTAL = Counter(
+    "autofit_event_consumer_batch_total",
+    "이벤트 소비자 배치 처리 총합",
+    ["status"],  # flushed, error
+)
+
+EVENT_CONSUMER_BATCH_SIZE = Histogram(
+    "autofit_event_consumer_batch_size",
+    "이벤트 소비자 배치 크기 분포",
+    buckets=(1, 2, 5, 10, 20, 50),
+)
+
+EVENT_CONSUMER_DESERIALIZE_ERROR = Counter(
+    "autofit_event_consumer_deserialize_error_total",
+    "이벤트 역직렬화 실패 총합",
+)
+
 METRICS_CONTENT_TYPE = CONTENT_TYPE_LATEST
 
 HTTP_REQUEST_TOTAL = Counter(

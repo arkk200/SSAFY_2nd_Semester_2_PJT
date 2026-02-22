@@ -25,6 +25,13 @@ _SKIP_LOG_PATHS = {
     "/api/openapi.json",
 }
 
+# 메트릭 계측에서 제외할 경로 (셀프 스크레이프 노이즈 방지)
+_SKIP_METRIC_PATHS = {
+    "/api/v1/metrics",
+}
+
+_UNMATCHED_PATH_LABEL = "__unmatched__"
+
 
 def register_middleware(app: FastAPI) -> None:
     """앱에 미들웨어를 등록한다.
@@ -48,12 +55,13 @@ def register_middleware(app: FastAPI) -> None:
         except Exception:
             duration = perf_counter() - started_at
             path = _extract_route_path(request)
-            record_http_request(
-                method=request.method,
-                path=path,
-                status_code=500,
-                duration_seconds=duration,
-            )
+            if path not in _SKIP_METRIC_PATHS:
+                record_http_request(
+                    method=request.method,
+                    path=path,
+                    status_code=500,
+                    duration_seconds=duration,
+                )
             logger.exception(
                 "요청 처리 중 예외가 발생했습니다.",
                 method=request.method,
@@ -65,12 +73,13 @@ def register_middleware(app: FastAPI) -> None:
         path = _extract_route_path(request)
 
         # 메트릭 기록
-        record_http_request(
-            method=request.method,
-            path=path,
-            status_code=response.status_code,
-            duration_seconds=duration,
-        )
+        if path not in _SKIP_METRIC_PATHS:
+            record_http_request(
+                method=request.method,
+                path=path,
+                status_code=response.status_code,
+                duration_seconds=duration,
+            )
 
         # 구조화된 요청 로그 (헬스체크 등 제외)
         if path not in _SKIP_LOG_PATHS:
@@ -100,10 +109,13 @@ def _extract_route_path(request: Request) -> str:
     """요청에서 라우트 경로 템플릿을 추출한다.
 
     매칭된 라우트가 있으면 템플릿 경로 (예: /api/v1/garments/{sku})를 반환하고,
-    없으면 실제 URL 경로를 반환한다.
+    없으면 고정 라벨(`__unmatched__`)을 반환한다.
     """
     route = request.scope.get("route")
-    return getattr(route, "path", request.url.path)
+    route_path = getattr(route, "path", None)
+    if isinstance(route_path, str) and route_path:
+        return route_path
+    return _UNMATCHED_PATH_LABEL
 
 
 def _resolve_cors_origins() -> list[str]:
