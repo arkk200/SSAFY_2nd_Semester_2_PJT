@@ -1,0 +1,29 @@
+{
+  "knit": {
+    "description": "니트 (저지, 리브 등): 높은 신축성, 낮은 굽힘 강성",
+    "stretch_warp": 0.15,
+    "stretch_weft": 0.18,
+    "bending_stiffness": 0.005,
+    "shear_coeff": 0.01,
+    "areal_density": 150.0,
+    "quality_grade": "B"
+  },
+  "cotton_woven": {
+    "description": "면 직물 (포플린, 트윌 등): 낮은 신축성, 중간 굽힘 강성",
+    "stretch_warp": 0.03,
+    "stretch_weft": 0.04,
+    "bending_stiffness": 0.020,
+    "shear_coeff": 0.025,
+    "areal_density": 180.0,
+    "quality_grade": "B"
+  },
+  "stretch_blend": {
+    "description": "스트레치 혼방 (폴리/스판덱스 등): 높은 신축성, 낮은 강성",
+    "stretch_warp": 0.25,
+    "stretch_weft": 0.28,
+    "bending_stiffness": 0.008,
+    "shear_coeff": 0.015,
+    "areal_density": 160.0,
+    "quality_grade": "B"
+  }
+}
