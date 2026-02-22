@@ -107,6 +107,9 @@ export interface GarmentCreatePayload {
   category: GarmentCategory
   name: string
   description?: string
+  texture_uri?: string
+  mesh_uri?: string
+  thumbnail_uri?: string
   sizes: Omit<GarmentSize, 'id'>[]
   material?: Omit<GarmentMaterial, 'id'>
 }
@@ -120,4 +123,52 @@ export interface UserProfile {
   store_id: string | null
   is_active: boolean
   created_at: string
+}
+
+// --- 피팅 세션 타입 ---
+
+/** 부위별 핏 점수 */
+export interface FitScores {
+  chest: number
+  shoulder: number
+  waist: number
+  sleeve: number
+}
+
+/** 피팅 세션 목록용 요약 */
+export interface SessionSummary {
+  id: string
+  store_id: string
+  store_name: string
+  device_id: string
+  device_code: string
+  started_at: string
+  ended_at: string | null
+  duration_seconds: number | null
+  avg_fps: number | null
+  p95_latency_ms: number | null
+  error_count: number
+  event_count: number
+}
+
+/** 피팅 이벤트 */
+export interface FittingEvent {
+  id: string
+  session_id: string
+  garment_id: string
+  garment_name: string | null
+  garment_sku: string | null
+  garment_brand: string | null
+  selected_size: SizeLabel
+  fit_class: FitClass
+  fit_scores: FitScores
+  body_measurements: Record<string, number> | null
+  confidence: number | null
+  recommendation: SizeLabel | null
+  timestamp: string
+}
+
+/** 피팅 세션 상세 */
+export interface SessionDetail extends Omit<SessionSummary, 'event_count'> {
+  events: FittingEvent[]
 }
