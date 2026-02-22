@@ -40,3 +40,9 @@ Thumbs.db
 data/garment_meshes/*.obj
 data/garment_meshes/*.glb
 
+# 프로젝트 내부 문서 (비공개)
+CLAUDE.md
+AGENTS.md
+plan.md
+TASKS.md
+
