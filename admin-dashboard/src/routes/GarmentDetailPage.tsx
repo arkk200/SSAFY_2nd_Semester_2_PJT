@@ -1,23 +1,44 @@
 /** 의류 상세 페이지 컴포넌트. */
 
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
-import { useGarmentDetail } from '@/hooks/use-garments'
-import { CATEGORY_LABELS, STATUS_LABELS } from '@/lib/constants'
+import { ArrowLeft, Trash2 } from 'lucide-react'
+import { useGarmentDetail, useDeleteGarment } from '@/hooks/use-garments'
+import { CATEGORY_LABELS, MATERIAL_GROUP_LABELS } from '@/lib/constants'
+import { DetailSkeleton } from '@/components/PageSkeleton'
+import { GarmentStatusBadge } from '@/components/garment/GarmentStatusBadge'
+import { useAuthStore } from '@/stores/auth-store'
 
 /**
  * 의류 상세 페이지
  * URL 파라미터의 SKU를 기반으로 의류 상세 정보를 표시한다.
- * 기본 정보, 사이즈 차트, 재질 파라미터 카드로 구성된다.
+ * 기본 정보, 사이즈 차트, 재질 파라미터, 삭제 기능을 포함한다.
  */
 export function GarmentDetailPage(): React.ReactElement {
   const { id: sku } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { data: garment, isLoading, isError } = useGarmentDetail(sku ?? '')
+  const deleteMutation = useDeleteGarment()
+  const userRole = useAuthStore((state) => state.user?.role)
+  const canDelete = userRole === 'admin'
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
-  if (isLoading) {
-    return <div className="py-12 text-center text-gray-500">로딩 중...</div>
+  /** 의류 삭제 처리 */
+  const handleDelete = async () => {
+    if (!garment) return
+    setDeleteError(null)
+
+    try {
+      await deleteMutation.mutateAsync(garment.id)
+      navigate('/garments')
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : '의류 삭제에 실패했습니다.'
+      setDeleteError(message)
+    }
   }
+
+  if (isLoading) return <DetailSkeleton />
 
   if (isError || !garment) {
     return (
@@ -36,18 +57,63 @@ export function GarmentDetailPage(): React.ReactElement {
   return (
     <div className="space-y-6">
       {/* 헤더 */}
-      <div className="flex items-center gap-4">
-        <button
-          onClick={() => { navigate('/garments') }}
-          className="rounded-lg p-2 hover:bg-gray-100"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </button>
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">{garment.name}</h2>
-          <p className="text-sm text-gray-500">SKU: {garment.sku_code}</p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <button onClick={() => { navigate('/garments') }} className="rounded-lg p-2 hover:bg-gray-100">
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">{garment.name}</h2>
+            <p className="text-sm text-gray-500">SKU: {garment.sku_code}</p>
+          </div>
         </div>
+        {canDelete && (
+          <button
+            onClick={() => {
+              setDeleteError(null)
+              setShowDeleteConfirm(true)
+            }}
+            className="flex items-center gap-2 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
+          >
+            <Trash2 className="h-4 w-4" />
+            삭제
+          </button>
+        )}
       </div>
+
+      {!canDelete && (
+        <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600">
+          삭제 권한은 관리자(admin)에게만 있습니다.
+        </div>
+      )}
+
+      {/* 삭제 확인 다이얼로그 */}
+      {canDelete && showDeleteConfirm && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-medium text-red-800">정말 이 의류를 삭제하시겠습니까?</p>
+          <p className="mt-1 text-xs text-red-600">삭제된 의류는 복구할 수 없습니다.</p>
+          {deleteError && (
+            <p className="mt-3 rounded border border-red-200 bg-white p-2 text-xs text-red-700">
+              {deleteError}
+            </p>
+          )}
+          <div className="mt-3 flex gap-2">
+            <button
+              onClick={() => { void handleDelete() }}
+              disabled={deleteMutation.isPending}
+              className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+            >
+              {deleteMutation.isPending ? '삭제 중...' : '삭제 확인'}
+            </button>
+            <button
+              onClick={() => { setShowDeleteConfirm(false) }}
+              className="rounded-lg border px-3 py-1.5 text-sm hover:bg-white"
+            >
+              취소
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 기본 정보 */}
       <div className="rounded-lg border bg-white p-6">
@@ -63,19 +129,7 @@ export function GarmentDetailPage(): React.ReactElement {
           </div>
           <div>
             <dt className="text-gray-500">상태</dt>
-            <dd className="mt-1">
-              <span
-                className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                  garment.status === 'active'
-                    ? 'bg-green-100 text-green-700'
-                    : garment.status === 'draft'
-                      ? 'bg-yellow-100 text-yellow-700'
-                      : 'bg-gray-100 text-gray-600'
-                }`}
-              >
-                {STATUS_LABELS[garment.status] ?? garment.status}
-              </span>
-            </dd>
+            <dd className="mt-1"><GarmentStatusBadge status={garment.status} /></dd>
           </div>
           <div>
             <dt className="text-gray-500">등록일</dt>
@@ -130,7 +184,9 @@ export function GarmentDetailPage(): React.ReactElement {
           <dl className="grid grid-cols-2 gap-4 text-sm md:grid-cols-3">
             <div>
               <dt className="text-gray-500">재질 그룹</dt>
-              <dd className="mt-1 font-medium">{garment.material.material_group}</dd>
+              <dd className="mt-1 font-medium">
+                {MATERIAL_GROUP_LABELS[garment.material.material_group] ?? garment.material.material_group}
+              </dd>
             </div>
             <div>
               <dt className="text-gray-500">경사 신축률</dt>

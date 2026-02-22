@@ -5,11 +5,19 @@ import { useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useGarments } from '@/hooks/use-garments'
 import { CATEGORY_LABELS, STATUS_LABELS } from '@/lib/constants'
+import { TableSkeleton } from '@/components/PageSkeleton'
+import { GarmentStatusBadge } from '@/components/garment/GarmentStatusBadge'
 
 /** 카테고리 필터 옵션 */
 const CATEGORIES: { value: string; label: string }[] = [
   { value: '', label: '전체 카테고리' },
   ...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label })),
+]
+
+/** 상태 필터 옵션 */
+const STATUSES: { value: string; label: string }[] = [
+  { value: '', label: '전체 상태' },
+  ...Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label })),
 ]
 
 /**
@@ -20,12 +28,14 @@ export function GarmentsPage(): React.ReactElement {
   const navigate = useNavigate()
   const [offset, setOffset] = useState(0)
   const [category, setCategory] = useState('')
+  const [status, setStatus] = useState('')
   const limit = 20
 
   const { data, isLoading, isError } = useGarments({
     offset,
     limit,
     category: category || undefined,
+    status: status || undefined,
   })
 
   return (
@@ -58,11 +68,25 @@ export function GarmentsPage(): React.ReactElement {
             </option>
           ))}
         </select>
+        <select
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value)
+            setOffset(0)
+          }}
+          className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+        >
+          {STATUSES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* 테이블 */}
       {isLoading ? (
-        <div className="py-12 text-center text-gray-500">로딩 중...</div>
+        <TableSkeleton rows={8} />
       ) : isError ? (
         <div className="py-12 text-center text-red-500">데이터를 불러오지 못했습니다.</div>
       ) : !data || data.items.length === 0 ? (
@@ -93,17 +117,7 @@ export function GarmentsPage(): React.ReactElement {
                     <td className="px-4 py-3">{garment.name}</td>
                     <td className="px-4 py-3">{CATEGORY_LABELS[garment.category] ?? garment.category}</td>
                     <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
-                          garment.status === 'active'
-                            ? 'bg-green-100 text-green-700'
-                            : garment.status === 'draft'
-                              ? 'bg-yellow-100 text-yellow-700'
-                              : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {STATUS_LABELS[garment.status] ?? garment.status}
-                      </span>
+                      <GarmentStatusBadge status={garment.status} />
                     </td>
                     <td className="px-4 py-3">{garment.size_count}종</td>
                   </tr>
