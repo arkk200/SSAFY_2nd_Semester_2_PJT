@@ -134,6 +134,12 @@ class SessionSummary(AutoFitBaseModel):
     event_count: int = Field(ge=0, description="세션 내 피팅 이벤트 수", examples=[12])
 
 
+class FittingEventTodayStatsResponse(AutoFitBaseModel):
+    """당일 피팅 이벤트 집계 응답."""
+
+    total_events_today: int = Field(ge=0, description="오늘 발생한 피팅 이벤트 수", examples=[128])
+
+
 class SessionDetailResponse(AutoFitBaseModel):
     """세션 상세 응답."""
 

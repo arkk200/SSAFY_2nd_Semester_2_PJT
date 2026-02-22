@@ -151,6 +151,7 @@ class FittingService:
         limit: int = 20,
         store_id: UUID | None = None,
         device_id: UUID | None = None,
+        status_filter: str | None = None,
     ) -> tuple[list[FittingSession], int, dict[UUID, int]]:
         """세션 목록을 조회한다.
 
@@ -159,6 +160,7 @@ class FittingService:
             limit: 반환할 최대 레코드 수
             store_id: 매장 ID 필터 (선택)
             device_id: 디바이스 ID 필터 (선택)
+            status_filter: 세션 상태 필터 (active | ended)
 
         Returns:
             (세션 목록, 전체 개수, 세션별 이벤트 수) 튜플
@@ -176,6 +178,13 @@ class FittingService:
         if device_id:
             query = query.where(FittingSession.device_id == device_id)
             count_query = count_query.where(FittingSession.device_id == device_id)
+
+        if status_filter == "active":
+            query = query.where(FittingSession.ended_at.is_(None))
+            count_query = count_query.where(FittingSession.ended_at.is_(None))
+        elif status_filter == "ended":
+            query = query.where(FittingSession.ended_at.is_not(None))
+            count_query = count_query.where(FittingSession.ended_at.is_not(None))
 
         query = query.order_by(FittingSession.started_at.desc()).offset(offset).limit(limit)
 
@@ -195,17 +204,11 @@ class FittingService:
         session_ids: set[UUID],
     ) -> dict[UUID, FittingSession]:
         """이벤트 입력 대상 세션을 잠그고 활성 상태를 검증한다."""
-        if not session_ids:
-            return {}
-
-        result = await self.db.execute(
-            select(FittingSession)
-            .where(FittingSession.id.in_(session_ids))
-            .order_by(FittingSession.id)
-            .with_for_update()
+        session_map = await self._get_sessions_for_event_ingest(
+            session_ids,
+            lock_rows=True,
         )
-        sessions = list(result.scalars().all())
-        session_map = {session.id: session for session in sessions}
+        sessions = list(session_map.values())
 
         missing_ids = [
             session_id for session_id in sorted(session_ids) if session_id not in session_map
@@ -242,8 +245,11 @@ class FittingService:
 
         active_sessions = locked_sessions
         if active_sessions is None:
-            active_sessions = await self.lock_sessions_for_event_ingest(
-                {event.session_id for event in events}
+            # 소비자 경로에서는 누락/종료 세션으로 인해 배치 전체가 실패하지 않도록
+            # 세션을 잠금 조회하되 개별 이벤트 단위로 실패 처리한다.
+            active_sessions = await self._get_sessions_for_event_ingest(
+                {event.session_id for event in events},
+                lock_rows=True,
             )
 
         existing_garment_ids = await self._get_existing_garment_ids(
@@ -333,6 +339,34 @@ class FittingService:
         )
         return list(result.scalars().all())
 
+    async def count_events_since(
+        self,
+        since: datetime,
+        *,
+        store_id: UUID | None = None,
+    ) -> int:
+        """지정 시각 이후 발생한 피팅 이벤트 수를 집계한다.
+
+        Args:
+            since: 집계 시작 시각(이상)
+            store_id: 매장 ID 필터 (선택)
+
+        Returns:
+            집계된 이벤트 수
+        """
+        query = (
+            select(func.count(FittingEvent.id))
+            .select_from(FittingEvent)
+            .join(FittingSession, FittingEvent.session_id == FittingSession.id)
+            .where(FittingEvent.timestamp >= since)
+        )
+
+        if store_id is not None:
+            query = query.where(FittingSession.store_id == store_id)
+
+        result = await self.db.execute(query)
+        return result.scalar_one()
+
     # --- 내부 헬퍼 ---
 
     async def _get_device(self, device_id: UUID, store_id: UUID) -> Device | None:
@@ -359,6 +393,36 @@ class FittingService:
 
         result = await self.db.execute(select(Garment.id).where(Garment.id.in_(garment_ids)))
         return set(result.scalars().all())
+
+    async def _get_sessions_for_event_ingest(
+        self,
+        session_ids: set[UUID],
+        *,
+        lock_rows: bool,
+    ) -> dict[UUID, FittingSession]:
+        """이벤트 입력 대상 세션을 조회한다.
+
+        Args:
+            session_ids: 조회할 세션 ID 집합
+            lock_rows: True면 행 잠금을 획득한다
+
+        Returns:
+            {session_id: FittingSession} 딕셔너리
+        """
+        if not session_ids:
+            return {}
+
+        query = (
+            select(FittingSession)
+            .where(FittingSession.id.in_(session_ids))
+            .order_by(FittingSession.id)
+        )
+        if lock_rows:
+            query = query.with_for_update()
+
+        result = await self.db.execute(query)
+        sessions = list(result.scalars().all())
+        return {session.id: session for session in sessions}
 
     async def _get_event_counts(self, session_ids: list[UUID]) -> dict[UUID, int]:
         """세션별 이벤트 수를 일괄 집계한다."""

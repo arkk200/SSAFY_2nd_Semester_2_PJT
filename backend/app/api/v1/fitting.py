@@ -4,7 +4,8 @@
 사용자 인증과 매장 스코프 권한 검증을 함께 적용한다.
 """
 
-from typing import Annotated
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -24,6 +25,7 @@ from app.schemas.fitting import (
     FittingEventBatchResponse,
     FittingEventBatchResultItem,
     FittingEventDTO,
+    FittingEventTodayStatsResponse,
     SessionCloseRequest,
     SessionCloseResponse,
     SessionDetailResponse,
@@ -232,7 +234,10 @@ async def close_session(
     "/sessions",
     response_model=PaginatedResponse[SessionSummary],
     summary="피팅 세션 목록 조회",
-    description="피팅 세션 목록을 페이지네이션하여 조회한다. 매장, 디바이스로 필터링할 수 있다.",
+    description=(
+        "피팅 세션 목록을 페이지네이션하여 조회한다. "
+        "매장, 디바이스, 상태(active/ended)로 필터링할 수 있다."
+    ),
     responses={
         401: {"model": ErrorResponse, "description": "인증 필요"},
     },
@@ -244,6 +249,7 @@ async def list_sessions(
     limit: int = Query(default=20, ge=1, le=100),
     store_id: UUID | None = None,
     device_id: UUID | None = None,
+    status_filter: Literal["active", "ended"] | None = Query(default=None, alias="status"),
 ) -> PaginatedResponse[SessionSummary]:
     """피팅 세션 목록을 조회한다."""
     service = FittingService(db)
@@ -253,6 +259,7 @@ async def list_sessions(
         limit=limit,
         store_id=scoped_store_id,
         device_id=device_id,
+        status_filter=status_filter,
     )
     items = [_to_session_summary(session, event_counts.get(session.id, 0)) for session in sessions]
     return PaginatedResponse(
@@ -262,6 +269,28 @@ async def list_sessions(
         limit=limit,
         has_next=(offset + limit) < total,
     )
+
+
+@router.get(
+    "/events/stats/today",
+    response_model=FittingEventTodayStatsResponse,
+    summary="오늘 피팅 이벤트 수 조회",
+    description="오늘(UTC 기준 00:00 이후) 발생한 피팅 이벤트 수를 조회한다.",
+    responses={
+        401: {"model": ErrorResponse, "description": "인증 필요"},
+    },
+)
+async def get_today_event_stats(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    store_id: UUID | None = None,
+) -> FittingEventTodayStatsResponse:
+    """오늘 발생한 피팅 이벤트 수를 조회한다."""
+    service = FittingService(db)
+    scoped_store_id = resolve_store_scope_filter(current_user, store_id)
+    today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
+    total_events_today = await service.count_events_since(today_start, store_id=scoped_store_id)
+    return FittingEventTodayStatsResponse(total_events_today=total_events_today)
 
 
 @router.get(
