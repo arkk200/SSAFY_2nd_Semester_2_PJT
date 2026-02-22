@@ -483,3 +483,273 @@ class TestConsumeLoopIntegration:
 
         # 잘못된 메시지를 건너뛰고 유효한 메시지 1건이 배치에 남아 타임아웃 플러시
         assert consumer._flush_batch.call_count == 1
+
+
+# --- 동적 배치 크기 조절 테스트 ---
+
+
+class TestAdjustBatchSize:
+    """EventConsumer._adjust_batch_size 동적 배치 크기 조절 테스트."""
+
+    def test_초기_배치_크기_기본값(self):
+        """초기 배치 크기가 DEFAULT_BATCH_SIZE(10)이어야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        assert consumer.batch_size == EventConsumer.DEFAULT_BATCH_SIZE
+        assert consumer.batch_size == 10
+
+    def test_지연_샘플_부족_시_크기_유지(self):
+        """플러시 지연 샘플이 3개 미만이면 배치 크기를 조절하지 않아야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        # 2개만 추가 (3개 미만)
+        consumer._flush_latencies.append(0.01)
+        consumer._flush_latencies.append(0.02)
+
+        consumer._adjust_batch_size()
+
+        assert consumer.batch_size == EventConsumer.DEFAULT_BATCH_SIZE
+
+    def test_지연_낮으면_배치_크기_증가(self):
+        """평균 지연이 100ms 미만이면 배치 크기가 2 증가해야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+        initial_size = consumer.batch_size
+
+        # 평균 50ms (< 100ms 임계값)
+        for _ in range(5):
+            consumer._flush_latencies.append(0.05)
+
+        consumer._adjust_batch_size()
+
+        assert consumer.batch_size == initial_size + 2
+
+    def test_지연_높으면_배치_크기_감소(self):
+        """평균 지연이 500ms 초과이면 배치 크기가 2 감소해야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+        initial_size = consumer.batch_size
+
+        # 평균 800ms (> 500ms 임계값)
+        for _ in range(5):
+            consumer._flush_latencies.append(0.8)
+
+        consumer._adjust_batch_size()
+
+        assert consumer.batch_size == initial_size - 2
+
+    def test_지연_중간이면_배치_크기_유지(self):
+        """평균 지연이 100ms~500ms 사이이면 배치 크기를 유지해야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+        initial_size = consumer.batch_size
+
+        # 평균 200ms (100ms~500ms 사이)
+        for _ in range(5):
+            consumer._flush_latencies.append(0.2)
+
+        consumer._adjust_batch_size()
+
+        assert consumer.batch_size == initial_size
+
+    def test_배치_크기_최소값_하한(self):
+        """배치 크기가 MIN_BATCH_SIZE(5) 아래로 내려가지 않아야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+        consumer._batch_size = EventConsumer.MIN_BATCH_SIZE
+
+        # 높은 지연으로 감소 시도
+        for _ in range(5):
+            consumer._flush_latencies.append(1.0)
+
+        consumer._adjust_batch_size()
+
+        assert consumer.batch_size == EventConsumer.MIN_BATCH_SIZE
+
+    def test_배치_크기_최대값_상한(self):
+        """배치 크기가 MAX_BATCH_SIZE(50)을 초과하지 않아야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+        consumer._batch_size = EventConsumer.MAX_BATCH_SIZE
+
+        # 낮은 지연으로 증가 시도
+        for _ in range(5):
+            consumer._flush_latencies.append(0.01)
+
+        consumer._adjust_batch_size()
+
+        assert consumer.batch_size == EventConsumer.MAX_BATCH_SIZE
+
+
+# --- 플러시 재시도 테스트 ---
+
+
+class TestTryFlush:
+    """EventConsumer._try_flush 재시도 로직 테스트."""
+
+    async def test_첫_시도_성공_시_배치_비움(self):
+        """플러시가 첫 시도에 성공하면 배치를 비워야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        # 배치에 이벤트 추가
+        for _ in range(3):
+            event = EventConsumer._to_event_request(_make_valid_event_dict())
+            assert event is not None
+            consumer._batch.append(event)
+
+        consumer._flush_batch = AsyncMock(return_value=True)
+
+        await consumer._try_flush()
+
+        assert len(consumer._batch) == 0
+        assert consumer._flush_batch.call_count == 1
+
+    async def test_실패_후_재시도_성공(self):
+        """첫 플러시 실패 후 재시도에서 성공하면 배치를 비워야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        for _ in range(3):
+            event = EventConsumer._to_event_request(_make_valid_event_dict())
+            assert event is not None
+            consumer._batch.append(event)
+
+        # 첫 번째 실패, 두 번째 성공
+        consumer._flush_batch = AsyncMock(side_effect=[False, True])
+
+        await consumer._try_flush()
+
+        assert len(consumer._batch) == 0
+        assert consumer._flush_batch.call_count == 2
+
+    async def test_모든_재시도_실패_시_배치_보존(self):
+        """FLUSH_RETRY_LIMIT회 모두 실패하면 배치를 보존해야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        for _ in range(3):
+            event = EventConsumer._to_event_request(_make_valid_event_dict())
+            assert event is not None
+            consumer._batch.append(event)
+
+        consumer._flush_batch = AsyncMock(return_value=False)
+
+        await consumer._try_flush()
+
+        # 배치가 보존되어야 한다
+        assert len(consumer._batch) == 3
+        assert consumer._flush_batch.call_count == EventConsumer.FLUSH_RETRY_LIMIT
+
+    async def test_성공_후_배치_크기_조절_호출(self):
+        """플러시 성공 후 _adjust_batch_size가 호출되어야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        event = EventConsumer._to_event_request(_make_valid_event_dict())
+        assert event is not None
+        consumer._batch.append(event)
+
+        consumer._flush_batch = AsyncMock(return_value=True)
+
+        with patch.object(consumer, "_adjust_batch_size") as mock_adjust:
+            await consumer._try_flush()
+
+            mock_adjust.assert_called_once()
+
+
+# --- 플러시 메트릭 기록 테스트 ---
+
+
+class TestFlushMetrics:
+    """_flush_batch의 Prometheus 메트릭 기록 검증."""
+
+    async def test_성공_시_지연_히스토리_기록(self):
+        """플러시 성공 시 지연이 _flush_latencies에 기록되어야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        events = []
+        for _ in range(3):
+            event = EventConsumer._to_event_request(_make_valid_event_dict())
+            assert event is not None
+            events.append(event)
+
+        with patch("app.workers.event_consumer.FittingService") as mock_service_cls:
+            mock_service = AsyncMock()
+            mock_service.create_events_batch.return_value = {
+                "created_count": 3,
+                "failed_count": 0,
+                "results": [],
+            }
+            mock_service_cls.return_value = mock_service
+
+            assert len(consumer._flush_latencies) == 0
+
+            await consumer._flush_batch(events)
+
+            # 지연 히스토리에 1개 기록
+            assert len(consumer._flush_latencies) == 1
+            assert consumer._flush_latencies[0] >= 0
+
+    async def test_실패_시_지연_히스토리_미기록(self):
+        """플러시 실패 시 지연이 _flush_latencies에 기록되지 않아야 한다."""
+        mock_factory, _ = _make_mock_session_factory()
+        consumer = EventConsumer(
+            redis_url="redis://localhost:6379/0",
+            session_factory=mock_factory,
+        )
+
+        events = []
+        for _ in range(3):
+            event = EventConsumer._to_event_request(_make_valid_event_dict())
+            assert event is not None
+            events.append(event)
+
+        with patch("app.workers.event_consumer.FittingService") as mock_service_cls:
+            mock_service = AsyncMock()
+            mock_service.create_events_batch.side_effect = RuntimeError("DB 오류")
+            mock_service_cls.return_value = mock_service
+
+            await consumer._flush_batch(events)
+
+            # 실패 시 지연 히스토리에 기록하지 않음
+            assert len(consumer._flush_latencies) == 0

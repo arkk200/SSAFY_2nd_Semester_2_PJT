@@ -3,7 +3,7 @@
 HTTP 요청과 핵심 비즈니스 이벤트를 계측한다.
 """
 
-from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 
 # ---------- 이벤트 소비자 메트릭 ----------
 
@@ -22,6 +22,23 @@ EVENT_CONSUMER_BATCH_SIZE = Histogram(
 EVENT_CONSUMER_DESERIALIZE_ERROR = Counter(
     "autofit_event_consumer_deserialize_error_total",
     "이벤트 역직렬화 실패 총합",
+)
+
+EVENT_CONSUMER_FLUSH_DURATION = Histogram(
+    "autofit_event_consumer_flush_duration_seconds",
+    "이벤트 소비자 배치 플러시 소요 시간(초)",
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5),
+)
+
+EVENT_CONSUMER_REDIS_RECONNECTIONS = Counter(
+    "autofit_event_consumer_redis_reconnections_total",
+    "Redis 재연결 시도 총합",
+    ["result"],  # success, failure
+)
+
+EVENT_CONSUMER_PENDING_BATCH = Gauge(
+    "autofit_event_consumer_pending_batch_size",
+    "현재 대기 중인 배치 이벤트 수",
 )
 
 METRICS_CONTENT_TYPE = CONTENT_TYPE_LATEST
