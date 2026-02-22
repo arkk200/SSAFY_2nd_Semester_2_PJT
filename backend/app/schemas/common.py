@@ -42,6 +42,17 @@ class PaginatedResponse(AutoFitBaseModel, Generic[T]):
 class ErrorResponse(AutoFitBaseModel):
     """공통 에러 응답."""
 
-    detail: str
-    error_code: str | None = None
-    field: str | None = None
+    detail: str = Field(
+        description="에러 상세 메시지",
+        examples=["인증 토큰이 만료되었습니다"],
+    )
+    error_code: str | None = Field(
+        default=None,
+        description="기계 판독용 에러 코드",
+        examples=["AUTH_TOKEN_EXPIRED"],
+    )
+    field: str | None = Field(
+        default=None,
+        description="유효성 검증 실패 시 해당 필드명",
+        examples=["email"],
+    )
