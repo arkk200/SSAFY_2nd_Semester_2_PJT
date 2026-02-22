@@ -8,10 +8,9 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-from redis.exceptions import ConnectionError as RedisConnectionError
-
 import msgpack
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from core.event_publisher import EventPublisher
 from core.types import FitResult
