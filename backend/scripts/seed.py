@@ -12,7 +12,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import random
 import sys
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 
@@ -24,6 +26,7 @@ from sqlalchemy import select  # noqa: E402
 
 from app.core.security import get_password_hash  # noqa: E402
 from app.database import async_session_factory  # noqa: E402
+from app.models.fitting import FittingEvent, FittingSession  # noqa: E402
 from app.models.garment import Garment, GarmentMaterial, GarmentSize  # noqa: E402
 from app.models.store import Device, Store  # noqa: E402
 from app.models.user import User  # noqa: E402
@@ -423,6 +426,153 @@ async def seed_admin(session) -> User | None:
 
 
 # ---------------------------------------------------------------------------
+# 데모용 피팅 세션/이벤트 시드
+# ---------------------------------------------------------------------------
+
+# 사이즈 레이블 정의
+SIZE_LABELS = ["S", "M", "L", "XL"]
+
+
+def _random_fit_scores() -> dict:
+    """부위별 핏 점수(0.5~1.0)를 생성한다."""
+    return {
+        "chest": round(random.uniform(0.5, 1.0), 3),
+        "shoulder": round(random.uniform(0.5, 1.0), 3),
+        "waist": round(random.uniform(0.5, 1.0), 3),
+        "sleeve": round(random.uniform(0.5, 1.0), 3),
+    }
+
+
+async def seed_demo_sessions(
+    session,
+    stores: list[Store],
+    devices: list[Device],
+    garments: list[Garment],
+) -> None:
+    """데모용 피팅 세션 10건 + 이벤트 100건을 적재한다.
+
+    대시보드 차트/테이블에 의미 있는 데이터를 표시하기 위한 시연용 데이터이다.
+    idempotent: fitting_sessions 테이블에 이미 데이터가 있으면 건너뛴다.
+
+    Args:
+        session: 비동기 DB 세션
+        stores: 매장 객체 리스트
+        devices: 디바이스 객체 리스트
+        garments: 의류 객체 리스트
+    """
+    # 재현 가능한 난수 시드 (함수 스코프로 제한하여 외부 영향 방지)
+    random.seed(42)
+
+    # 이미 세션이 존재하면 건너뛴다 (idempotent)
+    result = await session.execute(select(FittingSession).limit(1))
+    if result.scalar_one_or_none():
+        logger.info("피팅 세션 이미 존재, 데모 시드 건너뜀")
+        return
+
+    if len(stores) < 2 or len(devices) < 2 or len(garments) < 3:
+        logger.warning("기본 시드 데이터 부족으로 데모 세션을 건너뜁니다.")
+        return
+
+    # 의류별 garment_id 수집 (FK 유효성을 위해)
+    garment_ids = [g.id for g in garments]
+
+    now = datetime.now(UTC)
+    sessions_created = 0
+    events_created = 0
+
+    # 디바이스당 5개 세션 = 총 10개, 각 세션에 10개 이벤트 = 총 100개
+    for device_idx, device in enumerate(devices[:2]):
+        store = stores[device_idx]
+
+        for session_idx in range(5):
+            # 과거 7일 중 다양한 시간대에 세션 배치
+            day_offset = 6 - (device_idx * 5 + session_idx) * 6 // 10
+            hour_offset = 9 + session_idx * 2  # 09:00, 11:00, 13:00, 15:00, 17:00
+            started_at = now - timedelta(days=day_offset, hours=24 - hour_offset)
+
+            # 마지막 세션(session_idx=4)은 활성 상태(ended_at=NULL)로 유지
+            is_active = session_idx == 4
+            duration_seconds = random.randint(120, 600) if not is_active else None
+            ended_at = started_at + timedelta(seconds=duration_seconds) if not is_active else None
+
+            # 성능 메트릭 (종료된 세션에만)
+            avg_fps = Decimal(str(round(random.uniform(22.0, 30.0), 2))) if not is_active else None
+            p95_latency = (
+                Decimal(str(round(random.uniform(30.0, 80.0), 2))) if not is_active else None
+            )
+            error_count = random.randint(0, 3) if not is_active else 0
+
+            fitting_session = FittingSession(
+                store_id=store.id,
+                device_id=device.id,
+                started_at=started_at,
+                ended_at=ended_at,
+                avg_fps=avg_fps,
+                p95_latency_ms=p95_latency,
+                error_count=error_count,
+            )
+            session.add(fitting_session)
+            await session.flush()  # session ID 확정
+            sessions_created += 1
+
+            # 세션당 10개 이벤트 생성
+            for event_idx in range(10):
+                garment_id = garment_ids[event_idx % len(garment_ids)]
+                selected_size = SIZE_LABELS[event_idx % len(SIZE_LABELS)]
+                fit_scores = _random_fit_scores()
+
+                # 평균 점수에 따라 핏 클래스 결정
+                avg_score = sum(fit_scores.values()) / 4
+                if avg_score >= 0.9:
+                    fit_class = "regular"
+                elif avg_score >= 0.8:
+                    fit_class = random.choice(["slim", "regular", "relaxed"])
+                elif avg_score >= 0.7:
+                    fit_class = random.choice(["tight", "slim", "relaxed", "oversized"])
+                else:
+                    fit_class = random.choice(["tight", "oversized"])
+
+                # 추천 사이즈 (70% 확률로 선택 사이즈와 동일, 30%는 인접 사이즈)
+                if random.random() < 0.7:
+                    recommendation = selected_size
+                else:
+                    current_idx = SIZE_LABELS.index(selected_size)
+                    adj_idx = max(
+                        0,
+                        min(
+                            len(SIZE_LABELS) - 1,
+                            current_idx + random.choice([-1, 1]),
+                        ),
+                    )
+                    recommendation = SIZE_LABELS[adj_idx]
+
+                event_timestamp = started_at + timedelta(
+                    seconds=event_idx * (duration_seconds or 300) // 10
+                )
+
+                event = FittingEvent(
+                    session_id=fitting_session.id,
+                    garment_id=garment_id,
+                    selected_size=selected_size,
+                    fit_class=fit_class,
+                    fit_scores=fit_scores,
+                    body_measurements=None,
+                    confidence=Decimal(str(round(random.uniform(0.7, 0.99), 3))),
+                    recommendation=recommendation,
+                    timestamp=event_timestamp,
+                )
+                session.add(event)
+                events_created += 1
+
+    await session.flush()
+    logger.info(
+        "데모 피팅 데이터 생성 완료: 세션 %d건, 이벤트 %d건",
+        sessions_created,
+        events_created,
+    )
+
+
+# ---------------------------------------------------------------------------
 # 메인 실행
 # ---------------------------------------------------------------------------
 
@@ -441,11 +591,12 @@ async def main() -> int:
     try:
         async with async_session_factory() as session:
             async with session.begin():
-                # 매장 → 디바이스 → 의류 → 관리자 순서로 적재
+                # 매장 → 디바이스 → 의류 → 관리자 → 데모 세션 순서로 적재
                 stores = await seed_stores(session)
-                await seed_devices(session, stores)
-                await seed_garments(session)
+                devices = await seed_devices(session, stores)
+                garments = await seed_garments(session)
                 await seed_admin(session)
+                await seed_demo_sessions(session, stores, devices, garments)
 
             # session.begin() 컨텍스트 종료 시 자동 커밋
             logger.info("시드 데이터 적재가 완료되었습니다.")
