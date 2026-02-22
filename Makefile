@@ -84,10 +84,18 @@ self-test:
 	fi
 	@if command -v uv >/dev/null 2>&1; then \
 		cd pipeline && uv run pytest; \
+		status=$$?; \
 	elif [ -x pipeline/.venv/bin/pytest ]; then \
 		cd pipeline && ./.venv/bin/pytest; \
+		status=$$?; \
 	else \
 		echo "파이프라인 pytest를 찾을 수 없습니다. uv 또는 pipeline/.venv를 준비해주세요."; \
 		exit 1; \
+	fi; \
+	if [ "$$status" -ne 0 ] && [ "$$status" -ne 5 ]; then \
+		exit "$$status"; \
+	fi; \
+	if [ "$$status" -eq 5 ]; then \
+		echo "파이프라인 테스트가 없어 pytest 종료 코드 5를 무시합니다."; \
 	fi
 	cd admin-dashboard && pnpm test
