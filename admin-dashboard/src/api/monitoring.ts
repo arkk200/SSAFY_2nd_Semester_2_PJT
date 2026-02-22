@@ -55,6 +55,17 @@ export const QOS_LEVELS: readonly QosLevelInfo[] = [
   { level: 4, label: 'MINIMAL', color: 'bg-red-500' },
 ] as const
 
+/** 모니터링 세션 조회 페이지 크기 */
+const SESSION_PAGE_LIMIT = 50
+
+/** 매장 목록 조회 페이지 크기 */
+const STORE_PAGE_LIMIT = 50
+
+/** 오늘 이벤트 집계 응답 Wire 타입 */
+interface TodayEventStatsWire {
+  total_events_today: number
+}
+
 // --- Wire 타입 (백엔드 응답 원시 형태) ---
 
 /** 세션 Wire 타입: Decimal 필드가 문자열로 올 수 있다 */
@@ -125,13 +136,14 @@ function estimateQosLevel(avgFps: number | null): number {
 /** 모니터링 요약 메트릭을 조회한다 */
 export async function fetchMonitoringMetrics(): Promise<MonitoringMetrics> {
   // 세션 데이터와 매장 데이터를 병렬로 조회한다
-  const [sessionsResponse, storesResponse] = await Promise.all([
+  const [sessionsResponse, storesResponse, todayEventsResponse] = await Promise.all([
     apiClient.get<PaginatedResponse<SessionSummaryWire>>('/fitting/sessions', {
-      params: { limit: 50, offset: 0 },
+      params: { limit: SESSION_PAGE_LIMIT, offset: 0 },
     }),
     apiClient.get<PaginatedResponse<StoreWire>>('/stores', {
-      params: { limit: 50, offset: 0 },
+      params: { limit: STORE_PAGE_LIMIT, offset: 0 },
     }),
+    apiClient.get<TodayEventStatsWire>('/fitting/events/stats/today'),
   ])
 
   const sessions = sessionsResponse.data.items
@@ -164,11 +176,8 @@ export async function fetchMonitoringMetrics(): Promise<MonitoringMetrics> {
     ? latencyValues.reduce((sum, v) => sum + v, 0) / latencyValues.length
     : null
 
-  // 오늘 이벤트 수 합산
-  const totalEventsToday = sessions.reduce(
-    (sum, s) => sum + s.event_count,
-    0,
-  )
+  // 오늘 이벤트 수 합산 (백엔드 timestamp 기준 집계)
+  const totalEventsToday = todayEventsResponse.data.total_events_today
 
   // 디바이스 정보 수집: 각 매장의 디바이스 목록을 병렬 조회한다
   const devices: DeviceStatusInfo[] = []
