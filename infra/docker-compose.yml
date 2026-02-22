@@ -1,40 +1,124 @@
-# AutoFit 개발 환경 인프라
-# 사용법: docker compose -f infra/docker-compose.yml up -d
+# AutoFit 공통 인프라 스택 (개발/배포 공용)
+# 사용 예시:
+#   개발: docker compose -f infra/docker-compose.yml -f infra/docker-compose.dev.yml up -d
+#   배포: docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d
 
 services:
   postgres:
     image: postgres:16-alpine
     container_name: autofit-postgres
-    ports:
-      - "5432:5432"
     environment:
+      TZ: Asia/Seoul
       POSTGRES_USER: ${POSTGRES_USER:-autofit}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autofit_dev}
       POSTGRES_DB: ${POSTGRES_DB:-autofit}
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB:-autofit_test}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./scripts/postgres-init.sh:/docker-entrypoint-initdb.d/01-postgres-init.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U autofit"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-autofit} -d ${POSTGRES_DB:-autofit}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
     restart: unless-stopped
+    networks:
+      - autofit-net
 
   redis:
     image: redis:7-alpine
     container_name: autofit-redis
-    ports:
-      - "6379:6379"
     command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
+      interval: 10s
       timeout: 3s
-      retries: 5
+      retries: 10
     restart: unless-stopped
+    networks:
+      - autofit-net
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:v0.16.0
+    container_name: autofit-postgres-exporter
+    environment:
+      DATA_SOURCE_NAME: postgresql://${POSTGRES_USER:-autofit}:${POSTGRES_PASSWORD:-autofit_dev}@postgres:5432/${POSTGRES_DB:-autofit}?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - autofit-net
+
+  redis-exporter:
+    image: oliver006/redis_exporter:v1.63.0
+    container_name: autofit-redis-exporter
+    environment:
+      REDIS_ADDR: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - autofit-net
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: autofit-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
+      - --web.enable-lifecycle
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - autofit-net
+
+  grafana:
+    image: grafana/grafana-oss:11.2.0
+    container_name: autofit-grafana
+    environment:
+      TZ: Asia/Seoul
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: "http://localhost:3000/"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks:
+      - autofit-net
 
 volumes:
   postgres_data:
   redis_data:
+  prometheus_data:
+  grafana_data:
+
+networks:
+  autofit-net:
+    name: autofit-net
