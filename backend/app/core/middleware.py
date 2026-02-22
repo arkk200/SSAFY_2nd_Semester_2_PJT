@@ -124,7 +124,8 @@ def _resolve_cors_origins() -> list[str]:
     개발 환경에서는 프론트엔드 개발 서버를 허용하고,
     프로덕션 환경에서는 설정된 오리진만 허용한다.
     """
-    if settings.app_env in ("production", "prod"):
+    normalized_env = settings.app_env.strip().lower()
+    if normalized_env in ("production", "prod"):
         # 프로덕션: 환경 변수에서 허용 오리진 목록 로드
         if hasattr(settings, "cors_allowed_origins") and settings.cors_allowed_origins:
             return settings.cors_allowed_origins
