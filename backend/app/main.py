@@ -3,6 +3,8 @@
 앱 인스턴스 생성, 라우터 등록, 미들웨어/예외 핸들러 설정을 담당한다.
 """
 
+import asyncio
+import contextlib
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
@@ -13,10 +15,13 @@ from app.api.v1.fitting import router as fitting_router
 from app.api.v1.garments import router as garments_router
 from app.api.v1.health import router as health_router
 from app.api.v1.stores import router as stores_router
+from app.config import settings
 from app.core.cache import close_redis
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
 from app.core.middleware import register_middleware
+from app.database import async_session_factory
+from app.workers.event_consumer import EventConsumer
 
 logger = get_logger(__name__)
 
@@ -25,14 +30,28 @@ logger = get_logger(__name__)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """앱 수명주기 이벤트를 관리한다.
 
-    시작 시 로깅 초기화, 종료 시 Redis 연결 정리를 수행한다.
+    시작 시 로깅 초기화 및 이벤트 소비자 기동,
+    종료 시 이벤트 소비자 정지 및 Redis 연결 정리를 수행한다.
     """
     # 시작 시
     setup_logging()
     logger.info("애플리케이션이 시작되었습니다.")
+
+    # 이벤트 소비자 시작
+    consumer = EventConsumer(
+        redis_url=settings.redis_url,
+        session_factory=async_session_factory,
+    )
+    consumer_task = asyncio.create_task(consumer.start())
+
     yield
+
     # 종료 시 (리소스 정리)
     logger.info("애플리케이션 종료 절차를 시작합니다.")
+    await consumer.stop()
+    consumer_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await consumer_task
     await close_redis()
     logger.info("애플리케이션이 정상 종료되었습니다.")
 
