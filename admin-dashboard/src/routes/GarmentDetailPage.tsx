@@ -3,21 +3,7 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useGarmentDetail } from '@/hooks/use-garments'
-
-/** 카테고리 한국어 레이블 매핑 */
-const CATEGORY_LABELS: Record<string, string> = {
-  tshirt: '티셔츠',
-  shirt: '셔츠',
-  jacket: '재킷',
-  pants: '바지',
-}
-
-/** 상태 한국어 레이블 매핑 */
-const STATUS_LABELS: Record<string, string> = {
-  draft: '초안',
-  active: '활성',
-  inactive: '비활성',
-}
+import { CATEGORY_LABELS, STATUS_LABELS } from '@/lib/constants'
 
 /**
  * 의류 상세 페이지

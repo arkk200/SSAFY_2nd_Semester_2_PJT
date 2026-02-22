@@ -1,0 +1,19 @@
+/** 의류 관련 한국어 레이블 상수.
+ *
+ * GarmentsPage, GarmentDetailPage 등에서 공통으로 사용한다.
+ */
+
+/** 카테고리 한국어 레이블 매핑 */
+export const CATEGORY_LABELS: Record<string, string> = {
+  tshirt: '티셔츠',
+  shirt: '셔츠',
+  jacket: '재킷',
+  pants: '바지',
+}
+
+/** 의류 상태 한국어 레이블 매핑 */
+export const STATUS_LABELS: Record<string, string> = {
+  draft: '초안',
+  active: '활성',
+  inactive: '비활성',
+}

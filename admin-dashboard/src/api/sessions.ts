@@ -1,6 +1,7 @@
 /** 피팅 세션 API 호출 함수 모듈. */
 
 import { apiClient } from '@/api/client'
+import { parseNullableNumber } from '@/lib/parsers'
 import type { PaginatedResponse, SessionDetail, SessionSummary } from '@/types'
 
 /** 세션 목록 조회 파라미터 */
@@ -19,17 +20,6 @@ type SessionSummaryWire = Omit<SessionSummary, 'avg_fps' | 'p95_latency_ms'> & {
 type SessionDetailWire = Omit<SessionDetail, 'avg_fps' | 'p95_latency_ms'> & {
   avg_fps: number | string | null
   p95_latency_ms: number | string | null
-}
-
-function parseNullableNumber(value: number | string | null): number | null {
-  if (value === null) {
-    return null
-  }
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : null
-  }
-  const parsedValue = Number(value)
-  return Number.isFinite(parsedValue) ? parsedValue : null
 }
 
 function normalizeSessionSummary(session: SessionSummaryWire): SessionSummary {

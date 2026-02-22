@@ -4,30 +4,13 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useGarments } from '@/hooks/use-garments'
+import { CATEGORY_LABELS, STATUS_LABELS } from '@/lib/constants'
 
 /** 카테고리 필터 옵션 */
 const CATEGORIES: { value: string; label: string }[] = [
   { value: '', label: '전체 카테고리' },
-  { value: 'tshirt', label: '티셔츠' },
-  { value: 'shirt', label: '셔츠' },
-  { value: 'jacket', label: '재킷' },
-  { value: 'pants', label: '바지' },
+  ...Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label })),
 ]
-
-/** 상태 한국어 레이블 매핑 */
-const STATUS_LABELS: Record<string, string> = {
-  draft: '초안',
-  active: '활성',
-  inactive: '비활성',
-}
-
-/** 카테고리 한국어 레이블 매핑 */
-const CATEGORY_LABELS: Record<string, string> = {
-  tshirt: '티셔츠',
-  shirt: '셔츠',
-  jacket: '재킷',
-  pants: '바지',
-}
 
 /**
  * 의류 관리 페이지
