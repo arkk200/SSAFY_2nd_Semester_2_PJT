@@ -1,4 +1,4 @@
-.PHONY: dev-up dev-down dev-logs lint format seed calibrate self-test
+.PHONY: dev-up dev-down dev-logs lint format seed calibrate self-test openapi-export api-types
 
 # 인프라 시작/종료
 dev-up:
@@ -99,3 +99,18 @@ self-test:
 		echo "파이프라인 테스트가 없어 pytest 종료 코드 5를 무시합니다."; \
 	fi
 	cd admin-dashboard && pnpm test
+
+# OpenAPI 스키마 내보내기 (백엔드 → openapi.json)
+openapi-export:
+	@if command -v uv >/dev/null 2>&1; then \
+		cd backend && uv run python -m scripts.export_openapi; \
+	elif [ -x backend/.venv/bin/python ]; then \
+		cd backend && ./.venv/bin/python -m scripts.export_openapi; \
+	else \
+		echo "백엔드 Python 실행 환경을 찾을 수 없습니다. uv 또는 backend/.venv를 준비해주세요."; \
+		exit 1; \
+	fi
+
+# API 타입 자동 생성 (스키마 내보내기 + 프론트엔드 TypeScript 타입 생성)
+api-types: openapi-export
+	cd admin-dashboard && pnpm api:generate:file
