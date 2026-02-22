@@ -52,6 +52,9 @@ quote-style = "double"
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+markers = [
+    "performance: 성능/타이밍 테스트 (CI 환경에서 건너뛸 수 있음)",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
