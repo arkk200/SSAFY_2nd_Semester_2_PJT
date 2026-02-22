@@ -1,6 +1,8 @@
+import { useEffect } from 'react'
 import { RouterProvider, createBrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Layout } from '@/components/Layout'
+import { ProtectedRoute } from '@/components/ProtectedRoute'
 import { DashboardPage } from '@/routes/DashboardPage'
 import { GarmentsPage } from '@/routes/GarmentsPage'
 import { GarmentDetailPage } from '@/routes/GarmentDetailPage'
@@ -8,6 +10,7 @@ import { GarmentCreatePage } from '@/routes/GarmentCreatePage'
 import { SessionsPage } from '@/routes/SessionsPage'
 import { MonitoringPage } from '@/routes/MonitoringPage'
 import { LoginPage } from '@/routes/LoginPage'
+import { useAuthStore } from '@/stores/auth-store'
 
 // TanStack Query 클라이언트 설정 (5분 stale, 1회 재시도)
 const queryClient = new QueryClient({
@@ -27,20 +30,35 @@ const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
-    // 공통 레이아웃이 적용되는 보호된 라우트
+    // 보호 라우트 진입점
     path: '/',
-    element: <Layout />,
+    element: <ProtectedRoute />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'dashboard', element: <DashboardPage /> },
-      { path: 'garments', element: <GarmentsPage /> },
-      { path: 'garments/new', element: <GarmentCreatePage /> },
-      { path: 'garments/:id', element: <GarmentDetailPage /> },
-      { path: 'sessions', element: <SessionsPage /> },
-      { path: 'monitoring', element: <MonitoringPage /> },
+      {
+        element: <Layout />,
+        children: [
+          { index: true, element: <DashboardPage /> },
+          { path: 'dashboard', element: <DashboardPage /> },
+          { path: 'garments', element: <GarmentsPage /> },
+          { path: 'garments/new', element: <GarmentCreatePage /> },
+          { path: 'garments/:id', element: <GarmentDetailPage /> },
+          { path: 'sessions', element: <SessionsPage /> },
+          { path: 'monitoring', element: <MonitoringPage /> },
+        ],
+      },
     ],
   },
 ])
+
+function AppRouter(): React.ReactElement {
+  const hydrateAuth = useAuthStore((state) => state.hydrateAuth)
+
+  useEffect(() => {
+    void hydrateAuth()
+  }, [hydrateAuth])
+
+  return <RouterProvider router={router} />
+}
 
 /**
  * 애플리케이션 루트 컴포넌트
@@ -49,7 +67,7 @@ const router = createBrowserRouter([
 export function App(): React.ReactElement {
   return (
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <AppRouter />
     </QueryClientProvider>
   )
 }

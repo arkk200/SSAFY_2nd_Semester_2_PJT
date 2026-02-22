@@ -1,6 +1,6 @@
 /** 관리 대시보드 레이아웃 컴포넌트. */
 
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
   LayoutDashboard,
@@ -27,7 +27,11 @@ const navItems = [
 export function Layout(): React.ReactElement {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, clearAuth } = useAuthStore()
+  const { user, clearAuth, isAuthenticated } = useAuthStore()
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />
+  }
 
   /** 로그아웃 처리: 인증 상태 초기화 후 로그인 페이지로 이동 */
   const handleLogout = () => {
