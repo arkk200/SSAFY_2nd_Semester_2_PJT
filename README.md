@@ -34,7 +34,7 @@ API Server ←──(REST)──→ React Dashboard
 | 물리 시뮬레이션 | NVIDIA Warp (XPBD solver) |
 | 렌더링 | OpenGL (moderngl) + CUDA-GL interop |
 | 모니터링 | Prometheus + Grafana |
-| 테스트 | pytest-bdd (BE) + Vitest (FE) |
+| 테스트 | pytest (BE) + Vitest (FE) |
 | 패키지 관리 | uv (Python) + pnpm (Node.js) |
 
 ## 사전 요구사항
@@ -115,8 +115,8 @@ make self-test           # 전체 테스트 실행
 # 백엔드
 cd backend
 uv run pytest                              # 전체 테스트
-uv run pytest tests/features/ -v           # BDD 시나리오 실행
 uv run pytest tests/unit/ -v              # 단위 테스트
+uv run pytest tests/integration/ -v       # 통합 테스트
 
 # 대시보드
 cd admin-dashboard
@@ -142,7 +142,7 @@ auto_fit/
 │   │   ├── core/            # 보안, DI, 로깅, 메트릭
 │   │   └── workers/         # Redis 이벤트 소비자
 │   ├── alembic/             # DB 마이그레이션
-│   └── tests/               # pytest + BDD
+│   └── tests/               # pytest 테스트
 │
 ├── pipeline/                # 실시간 파이프라인 + 미러 UI
 │   ├── core/                # 파이프라인 루프, QoS
@@ -161,10 +161,10 @@ auto_fit/
 │       └── api/             # API 클라이언트
 │
 ├── infra/                   # Docker Compose, Nginx, Prometheus
+├── data/                    # 의류 메시, 텍스처, 재질 프리셋
 ├── docs/                    # 기술 문서
-├── CLAUDE.md                # AI 개발 가이드
-├── plan.md                  # 마스터 플랜
-└── TASKS.md                 # 실행 태스크
+├── Makefile                 # 공통 명령어
+└── .env.example             # 환경변수 템플릿
 ```
 
 ## Docker Compose 서비스
@@ -209,12 +209,6 @@ sudo systemctl start autofit-pipeline
 # 로그 확인
 journalctl -u autofit-pipeline -f
 ```
-
-## 개발 방법론
-
-- **DB-First**: 스키마 → 마이그레이션 → ORM → 비즈니스 로직
-- **BDD**: Given/When/Then 행동 스펙 → 구현 → 리팩토링
-- **Tidy First**: 기능 구현 전 리팩토링 선행
 
 ## 팀
 
