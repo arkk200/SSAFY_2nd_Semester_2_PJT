@@ -61,6 +61,9 @@ const SESSION_PAGE_LIMIT = 50
 /** 매장 목록 조회 페이지 크기 */
 const STORE_PAGE_LIMIT = 50
 
+/** 페이징 조회 무한 루프 방지 상한 */
+const MAX_PAGE_ITERATIONS = 100
+
 /** 오늘 이벤트 집계 응답 Wire 타입 */
 interface TodayEventStatsWire {
   total_events_today: number
@@ -97,23 +100,6 @@ interface DeviceWire {
   created_at: string
 }
 
-/** 매장 상세 Wire 타입 */
-interface StoreDetailWire {
-  id: string
-  name: string
-  location: string | null
-  status: string
-  devices: DeviceWire[]
-  stats: {
-    total_sessions: number
-    total_events: number
-    avg_fps_7d: number | null
-    active_sessions: number
-  } | null
-  created_at: string
-  updated_at: string
-}
-
 // --- 유틸리티 함수 ---
 
 /** 문자열이 유효한 DeviceStatus 값인지 검증한다 */
@@ -131,23 +117,44 @@ function estimateQosLevel(avgFps: number | null): number {
   return 4
 }
 
+/** 페이지네이션 API를 끝까지 순회하여 전체 아이템을 반환한다 */
+async function fetchAllPages<T>(
+  path: string,
+  pageLimit: number,
+): Promise<T[]> {
+  const allItems: T[] = []
+  let offset = 0
+
+  for (let iteration = 0; iteration < MAX_PAGE_ITERATIONS; iteration += 1) {
+    const response = await apiClient.get<PaginatedResponse<T>>(path, {
+      params: { limit: pageLimit, offset },
+    })
+    const page = response.data
+
+    allItems.push(...page.items)
+
+    const currentLimit = page.limit > 0 ? page.limit : pageLimit
+    const reachedEnd = !page.has_next || page.items.length === 0 || allItems.length >= page.total
+    if (reachedEnd) {
+      break
+    }
+
+    offset += currentLimit
+  }
+
+  return allItems
+}
+
 // --- API 호출 ---
 
 /** 모니터링 요약 메트릭을 조회한다 */
 export async function fetchMonitoringMetrics(): Promise<MonitoringMetrics> {
   // 세션 데이터와 매장 데이터를 병렬로 조회한다
-  const [sessionsResponse, storesResponse, todayEventsResponse] = await Promise.all([
-    apiClient.get<PaginatedResponse<SessionSummaryWire>>('/fitting/sessions', {
-      params: { limit: SESSION_PAGE_LIMIT, offset: 0 },
-    }),
-    apiClient.get<PaginatedResponse<StoreWire>>('/stores', {
-      params: { limit: STORE_PAGE_LIMIT, offset: 0 },
-    }),
+  const [sessions, stores, todayEventsResponse] = await Promise.all([
+    fetchAllPages<SessionSummaryWire>('/fitting/sessions', SESSION_PAGE_LIMIT),
+    fetchAllPages<StoreWire>('/stores', STORE_PAGE_LIMIT),
     apiClient.get<TodayEventStatsWire>('/fitting/events/stats/today'),
   ])
-
-  const sessions = sessionsResponse.data.items
-  const stores = storesResponse.data.items
 
   // 활성 세션 수 집계
   const activeSessions = sessions.filter(
@@ -179,24 +186,29 @@ export async function fetchMonitoringMetrics(): Promise<MonitoringMetrics> {
   // 오늘 이벤트 수 합산 (백엔드 timestamp 기준 집계)
   const totalEventsToday = todayEventsResponse.data.total_events_today
 
-  // 디바이스 정보 수집: 각 매장의 디바이스 목록을 병렬 조회한다
+  // 디바이스 정보 수집: 통계 쿼리가 포함된 매장 상세 대신 디바이스 목록 API만 호출한다
   const devices: DeviceStatusInfo[] = []
-  const storeDetailPromises = stores.map((store) =>
-    apiClient
-      .get<StoreDetailWire>(`/stores/${store.id}`)
-      .then((res) => res.data)
-      .catch(() => null),
-  )
-  const storeDetails = await Promise.all(storeDetailPromises)
 
-  for (const detail of storeDetails) {
-    if (!detail) continue
-    for (const device of detail.devices) {
+  const storesWithDevices = stores.filter((store) => store.device_count > 0)
+  const storeDevicesPromises = storesWithDevices.map((store) =>
+    apiClient
+      .get<DeviceWire[]>(`/stores/${store.id}/devices`)
+      .then((res) => ({ store, devices: res.data }))
+      .catch((err: unknown) => {
+        console.warn(`매장 ${store.id}(${store.name})의 디바이스 조회 실패:`, err)
+        return null
+      }),
+  )
+  const storeDevicesResults = await Promise.all(storeDevicesPromises)
+
+  for (const result of storeDevicesResults) {
+    if (!result) continue
+    for (const device of result.devices) {
       devices.push({
         device_id: device.id,
         device_code: device.device_code,
-        store_id: detail.id,
-        store_name: detail.name,
+        store_id: result.store.id,
+        store_name: result.store.name,
         status: isDeviceStatus(device.status) ? device.status : 'offline',
         gpu_model: device.gpu_model,
         last_heartbeat: device.last_heartbeat,
