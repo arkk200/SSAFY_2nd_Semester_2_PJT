@@ -12,7 +12,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import enforce_store_access, get_current_user, resolve_store_scope_filter
+from app.core.deps import (
+    enforce_store_access,
+    get_current_user,
+    require_role,
+    resolve_store_scope_filter,
+)
 from app.core.logging import get_logger
 from app.database import get_db
 from app.models.fitting import FittingEvent, FittingSession
@@ -41,6 +46,8 @@ from app.services.fitting_service import (
 
 router = APIRouter(prefix="/fitting", tags=["피팅"])
 logger = get_logger(__name__)
+
+WriteAuthorizedUser = Annotated[User, Depends(require_role("admin", "store_manager"))]
 
 
 # --- DTO 변환 헬퍼 ---
@@ -156,13 +163,17 @@ def _to_event_dto(event: FittingEvent) -> FittingEventDTO:
     responses={
         404: {"model": ErrorResponse, "description": "매장 또는 디바이스를 찾을 수 없음"},
         409: {"model": ErrorResponse, "description": "동일 디바이스에서 이미 활성 세션 존재"},
+        403: {
+            "model": ErrorResponse,
+            "description": "권한 부족 — admin 또는 store_manager 역할 필요",
+        },
         401: {"model": ErrorResponse, "description": "인증 필요"},
     },
 )
 async def start_session(
     request: SessionStartRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: WriteAuthorizedUser,
 ) -> SessionStartResponse:
     """피팅 세션을 시작한다."""
     enforce_store_access(current_user, request.store_id)
@@ -194,6 +205,10 @@ async def start_session(
     responses={
         404: {"model": ErrorResponse, "description": "세션을 찾을 수 없음"},
         409: {"model": ErrorResponse, "description": "이미 종료된 세션"},
+        403: {
+            "model": ErrorResponse,
+            "description": "권한 부족 — admin 또는 store_manager 역할 필요",
+        },
         401: {"model": ErrorResponse, "description": "인증 필요"},
     },
 )
@@ -201,7 +216,7 @@ async def close_session(
     session_id: UUID,
     request: SessionCloseRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: WriteAuthorizedUser,
 ) -> SessionCloseResponse:
     """피팅 세션을 종료한다."""
     service = FittingService(db)
@@ -363,13 +378,17 @@ async def list_session_events(
     responses={
         409: {"model": ErrorResponse, "description": "종료된 세션에 이벤트 등록 시도"},
         422: {"model": ErrorResponse, "description": "유효성 검증 실패"},
+        403: {
+            "model": ErrorResponse,
+            "description": "권한 부족 — admin 또는 store_manager 역할 필요",
+        },
         401: {"model": ErrorResponse, "description": "인증 필요"},
     },
 )
 async def create_events(
     request: FittingEventBatchRequest,
     db: Annotated[AsyncSession, Depends(get_db)],
-    current_user: Annotated[User, Depends(get_current_user)],
+    current_user: WriteAuthorizedUser,
 ) -> FittingEventBatchResponse:
     """피팅 이벤트를 일괄 등록한다."""
     service = FittingService(db)
@@ -377,9 +396,11 @@ async def create_events(
     session_ids = {e.session_id for e in request.events}
 
     try:
-        locked_sessions = await service.lock_sessions_for_event_ingest(session_ids)
-        for session in locked_sessions.values():
+        sessions_for_access_check = await service.get_sessions_for_event_ingest(session_ids)
+        for session in sessions_for_access_check.values():
             enforce_store_access(current_user, session.store_id)
+
+        locked_sessions = await service.lock_sessions_for_event_ingest(session_ids)
 
         result = await service.create_events_batch(request.events, locked_sessions=locked_sessions)
     except SessionNotFoundError as exc:

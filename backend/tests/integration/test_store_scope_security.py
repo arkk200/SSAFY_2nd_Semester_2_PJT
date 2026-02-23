@@ -3,7 +3,9 @@
 import pytest
 
 from app.core.security import create_access_token, get_password_hash
-from app.models.store import Store
+from app.models.fitting import FittingSession
+from app.models.garment import Garment
+from app.models.store import Device, Store
 from app.models.user import User
 
 
@@ -89,6 +91,72 @@ async def test_store_manager는_다른_매장_디바이스_등록이_거부되�
     response = await db_async_client.post(
         f"/api/v1/stores/{other_store.id}/devices",
         json={"device_code": "MIRROR-SEC-001", "gpu_model": "RTX 4060"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+    data = response.json()
+    assert data["error_code"] == "HTTP_403"
+
+
+@pytest.mark.asyncio
+async def test_store_manager는_다른_매장_세션으로_이벤트_등록이_거부되어야_한다(
+    db_session,
+    db_async_client,
+) -> None:
+    """store_manager가 타 매장 세션 이벤트를 등록하려 하면 403이어야 한다."""
+    own_store = Store(name="대전점", location="대전", status="active")
+    other_store = Store(name="광주점", location="광주", status="active")
+    db_session.add_all([own_store, other_store])
+    await db_session.flush()
+
+    other_device = Device(
+        store_id=other_store.id,
+        device_code="MIRROR-SEC-002",
+        status="online",
+    )
+    db_session.add(other_device)
+    await db_session.flush()
+
+    other_session = FittingSession(
+        store_id=other_store.id,
+        device_id=other_device.id,
+    )
+    db_session.add(other_session)
+
+    garment = Garment(
+        sku_code="SEC-GARMENT-001",
+        brand="AUTOFIT",
+        category="tshirt",
+        name="권한 검증용 의류",
+        status="active",
+    )
+    db_session.add(garment)
+    await db_session.flush()
+
+    manager = await _create_store_manager(db_session, own_store_id=own_store.id)
+    token = create_access_token(subject=str(manager.id), role=manager.role)
+
+    response = await db_async_client.post(
+        "/api/v1/fitting/events",
+        json={
+            "events": [
+                {
+                    "session_id": str(other_session.id),
+                    "garment_id": str(garment.id),
+                    "selected_size": "M",
+                    "fit_class": "regular",
+                    "fit_scores": {
+                        "chest": 0.85,
+                        "shoulder": 0.88,
+                        "waist": 0.81,
+                        "sleeve": 0.86,
+                    },
+                    "confidence": 0.9,
+                    "recommendation": "M",
+                }
+            ]
+        },
         headers={"Authorization": f"Bearer {token}"},
     )
 

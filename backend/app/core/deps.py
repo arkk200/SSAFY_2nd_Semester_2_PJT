@@ -107,6 +107,12 @@ def require_role(*allowed_roles: str):
     ) -> User:
         """현재 사용자의 역할을 검증한다."""
         if current_user.role not in allowed_roles:
+            logger.warning(
+                "역할 기반 접근 제어에서 권한 부족 요청이 차단되었습니다.",
+                user_id=str(current_user.id),
+                user_role=current_user.role,
+                allowed_roles=list(allowed_roles),
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"권한이 부족합니다. 필요한 역할: {', '.join(allowed_roles)}",

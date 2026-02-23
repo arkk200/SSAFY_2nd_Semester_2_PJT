@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from app.schemas.fitting import FitScoresDTO, FittingEventCreateRequest
-from app.services.fitting_service import FittingService
+from app.services.fitting_service import FittingService, SessionNotFoundError
 
 
 def _build_event_request(session_id, garment_id) -> FittingEventCreateRequest:
@@ -75,3 +75,43 @@ async def test_소비자_경로는_누락_종료_세션을_이벤트별_실패�
     service._get_sessions_for_event_ingest.assert_awaited_once()
     db.commit.assert_not_awaited()
     db.rollback.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_권한_사전검사용_세션_조회는_누락_세션을_예외로_처리해야_한다() -> None:
+    """사전 세션 조회에서 누락 ID가 있으면 SessionNotFoundError를 발생해야 한다."""
+    db = AsyncMock()
+
+    existing_session_id = uuid4()
+    missing_session_id = uuid4()
+    session = SimpleNamespace(id=existing_session_id)
+
+    service = FittingService(db)
+    service._get_sessions_for_event_ingest = AsyncMock(  # type: ignore[method-assign]
+        return_value={existing_session_id: session}
+    )
+
+    with pytest.raises(SessionNotFoundError):
+        await service.get_sessions_for_event_ingest({existing_session_id, missing_session_id})
+
+
+@pytest.mark.asyncio
+async def test_권한_사전검사용_세션_조회는_정상_세션맵을_반환해야_한다() -> None:
+    """모든 세션이 존재하면 사전 조회는 세션 맵을 그대로 반환해야 한다."""
+    db = AsyncMock()
+
+    session_id = uuid4()
+    session = SimpleNamespace(id=session_id)
+
+    service = FittingService(db)
+    service._get_sessions_for_event_ingest = AsyncMock(  # type: ignore[method-assign]
+        return_value={session_id: session}
+    )
+
+    result = await service.get_sessions_for_event_ingest({session_id})
+
+    assert result == {session_id: session}
+    service._get_sessions_for_event_ingest.assert_awaited_once_with(
+        {session_id},
+        lock_rows=False,
+    )

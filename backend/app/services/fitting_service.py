@@ -199,6 +199,27 @@ class FittingService:
 
     # --- 이벤트 관리 ---
 
+    async def get_sessions_for_event_ingest(
+        self,
+        session_ids: set[UUID],
+    ) -> dict[UUID, FittingSession]:
+        """이벤트 입력 대상 세션을 잠금 없이 조회한다.
+
+        권한 검증을 먼저 수행하기 위한 사전 조회 용도이다.
+        """
+        session_map = await self._get_sessions_for_event_ingest(
+            session_ids,
+            lock_rows=False,
+        )
+
+        missing_ids = [
+            session_id for session_id in sorted(session_ids) if session_id not in session_map
+        ]
+        if missing_ids:
+            raise SessionNotFoundError(f"세션(ID={missing_ids[0]})을 찾을 수 없습니다.")
+
+        return session_map
+
     async def lock_sessions_for_event_ingest(
         self,
         session_ids: set[UUID],
