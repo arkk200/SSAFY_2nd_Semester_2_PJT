@@ -1,5 +1,4 @@
 import axios from 'axios'
-import type { ErrorResponse } from '@/types'
 
 const DEFAULT_ERROR_MESSAGE = '요청 처리 중 알 수 없는 오류가 발생했습니다'
 
@@ -16,20 +15,67 @@ export function registerAuthErrorHandler(handler: AuthErrorHandler): void {
   authErrorHandler = handler
 }
 
-function isErrorResponse(value: unknown): value is ErrorResponse {
+export function extractErrorMessage(value: unknown): string | null {
   if (!value || typeof value !== 'object') {
-    return false
+    return null
   }
 
   const detail = (value as { detail?: unknown }).detail
-  return typeof detail === 'string' && detail.length > 0
+
+  if (typeof detail === 'string' && detail.length > 0) {
+    return detail
+  }
+
+  if (Array.isArray(detail)) {
+    for (const item of detail) {
+      if (typeof item === 'string' && item.length > 0) {
+        return item
+      }
+
+      if (item && typeof item === 'object') {
+        const message = (item as { msg?: unknown; message?: unknown }).msg
+          ?? (item as { message?: unknown }).message
+        if (typeof message === 'string' && message.length > 0) {
+          return message
+        }
+      }
+    }
+
+    return null
+  }
+
+  if (detail && typeof detail === 'object') {
+    const message = (detail as { msg?: unknown; message?: unknown }).msg
+      ?? (detail as { message?: unknown }).message
+    if (typeof message === 'string' && message.length > 0) {
+      return message
+    }
+  }
+
+  return null
 }
 
-function toRequestError(error: unknown): Error {
+export function shouldHandleAuthError(error: unknown): boolean {
+  if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+    return false
+  }
+
+  const requestUrl = error.config?.url ?? ''
+  const isLoginRequest = requestUrl.includes('/auth/login')
+  const isRefreshRequest = requestUrl.includes('/auth/refresh')
+  if (isLoginRequest || isRefreshRequest) {
+    return false
+  }
+
+  return localStorage.getItem('access_token') !== null
+}
+
+export function toRequestError(error: unknown): Error {
   if (axios.isAxiosError(error)) {
     const responseData: unknown = error.response?.data
-    if (isErrorResponse(responseData)) {
-      return new Error(responseData.detail)
+    const responseMessage = extractErrorMessage(responseData)
+    if (responseMessage) {
+      return new Error(responseMessage)
     }
 
     if (typeof error.message === 'string' && error.message.length > 0) {
@@ -69,7 +115,7 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error: unknown) => {
-    if (axios.isAxiosError(error) && error.response?.status === 401) {
+    if (shouldHandleAuthError(error)) {
       // 401 인증 만료 시 등록된 핸들러를 통해 Zustand 인증 상태를 정리한다
       authErrorHandler?.()
     }
