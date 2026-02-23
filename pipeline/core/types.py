@@ -40,6 +40,33 @@ class QoSLevel(int, Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class CameraIntrinsics:
+    """카메라 내부 파라미터 (핀홀 모델).
+
+    2D 픽셀 좌표를 3D 실세계 좌표로 역투영할 때 사용하는
+    카메라 내부 파라미터를 정의한다.
+
+    참고: Intel RealSense D435i 1920x1080 기준 예시 값은
+    DepthDeprojector.DEFAULT_INTRINSICS를 참조한다.
+
+    Attributes:
+        fx: 초점 거리 x (픽셀 단위)
+        fy: 초점 거리 y (픽셀 단위)
+        cx: 주점 x (픽셀 단위)
+        cy: 주점 y (픽셀 단위)
+        width: 이미지 폭 (픽셀)
+        height: 이미지 높이 (픽셀)
+    """
+
+    fx: float
+    fy: float
+    cx: float
+    cy: float
+    width: int
+    height: int
+
+
+@dataclass(frozen=True, slots=True)
 class CaptureOutput:
     """캡처 모듈 출력.
 
@@ -91,12 +118,16 @@ class BodyState:
         joint_velocities: 관절 속도 텐서 [17, 3] (m/s)
         measurements: 신체 치수 딕셔너리 {chest_cm, shoulder_cm, waist_cm, sleeve_cm}
         motion_amplitude: 동작 크기 (0.0: 정지 ~ 1.0: 최대)
+        person_detected: 인물 검출 여부
+        timestamp: 추정 시각 (초 단위, monotonic clock)
     """
 
-    joint_positions: object  # torch.Tensor [17, 3]
-    joint_velocities: object  # torch.Tensor [17, 3]
+    joint_positions: object  # np.ndarray 또는 torch.Tensor [17, 3]
+    joint_velocities: object  # np.ndarray 또는 torch.Tensor [17, 3]
     measurements: dict[str, float] = field(default_factory=dict)
     motion_amplitude: float = 0.0
+    person_detected: bool = True
+    timestamp: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -152,6 +183,7 @@ class PipelineMetrics:
         render_ms: 렌더링 단계 소요 시간 (ms)
         total_ms: 전체 파이프라인 소요 시간 (ms)
         qos_level: 현재 QoS 레벨
+        person_detected: 인물 검출 여부
     """
 
     frame_id: int
@@ -161,3 +193,32 @@ class PipelineMetrics:
     render_ms: float = 0.0
     total_ms: float = 0.0
     qos_level: QoSLevel = QoSLevel.HIGH
+    person_detected: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class PipelineConfig:
+    """파이프라인 설정.
+
+    E2E 프레임 루프 실행에 필요한 설정값을 정의한다.
+    각 모듈의 활성화 여부와 모델 경로 등을 포함한다.
+
+    Attributes:
+        camera_id: 카메라 장치 ID (기본값: 0)
+        det_model_path: RTMDet-nano 모델 파일 경로
+        pose_model_path: RTMPose-m 모델 파일 경로
+        target_fps: 목표 FPS (기본값: 30.0)
+        enable_physics: 물리 시뮬레이션 활성화 여부
+        enable_compositor: 합성기 활성화 여부
+    """
+
+    camera_id: int = 0
+    det_model_path: str = ""
+    pose_model_path: str = ""
+    target_fps: float = 30.0
+    enable_physics: bool = True
+    enable_compositor: bool = True
+
+
+# PipelineMetrics와 동일 — 하위 호환용 별칭
+FrameMetrics = PipelineMetrics
