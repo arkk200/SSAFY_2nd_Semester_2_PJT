@@ -19,6 +19,7 @@ gpu = [
     "rtmlib>=0.0.15",
     "warp-lang>=1.1",
     "PySide6>=6.6",
+    "PyOpenGL>=3.1",
     "moderngl>=5.10",
     "pyrealsense2>=2.55",
 ]
@@ -42,6 +43,8 @@ select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "C4"]
 [tool.ruff.lint.per-file-ignores]
 # 테스트 파일에서 한국어 함수명 허용 (CLAUDE.md 규칙)
 "tests/**" = ["N802"]
+# Qt 오버라이드 메서드(camelCase) 허용
+"display/**" = ["N802"]
 
 [tool.ruff.format]
 quote-style = "double"
